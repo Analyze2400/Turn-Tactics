@@ -1,0 +1,20 @@
+body { margin: 0; background: #12151c; color: #e6e9f0; font-family: system-ui, sans-serif; }
+.app { display: flex; gap: 24px; padding: 24px; flex-wrap: wrap; }
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  width: min(90vw, 560px);
+  aspect-ratio: 1;
+  gap: 2px;
+}
+.tile { background: #1c212d; border-radius: 4px; display: grid; place-items: center; cursor: pointer; }
+.tile.in-range { background: #2a3550; }
+
+.tank { width: 80%; height: 80%; border-radius: 8px; display: grid; place-items: center; position: relative; }
+.tank.selected { outline: 3px solid #fff; }
+.label { font-weight: 700; color: #0b0d12; }
+.pips { position: absolute; bottom: 2px; display: flex; gap: 2px; }
+.pips i { width: 6px; height: 6px; border-radius: 50%; background: #0b0d12; }
+
+.hud { min-width: 220px; }
