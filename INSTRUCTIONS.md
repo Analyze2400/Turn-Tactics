@@ -110,18 +110,59 @@ A consistent palette, typography, and motion language reads as "professional" mo
 
 ---
 
-## 4. Tech suggestions
+## 4. Architecture
+
+### 4.1 Decision: simple split
+
+One repo, three clearly separated parts. Start with a single deployed server that also serves the client. Because the parts are already separate, the client can move to a static host (Vercel, Cloudflare Pages) later without a rewrite.
+
+```
+/engine    pure game rules (shared by server, client sandbox, and tests)
+/server    API, auth, database, scheduler, notifications
+/client    board, HUD, recap, diplomacy UI
+```
+
+### 4.2 Key principles
+
+**1. The server is authoritative.**
+- Game state lives in the database on the server.
+- The client only sends requests such as "move here" or "shoot X".
+- If the client held the real state, players could cheat, hidden information would leak, and overnight resolution couldn't run while nobody has the page open.
+
+**2. Keep the game rules in a pure module (`/engine`).**
+- Plain functions: `(state, actions) -> (newState, events)`.
+- No database or network calls inside the engine.
+- The server, the tutorial sandbox (running in the browser against bots), and your tests can all use it.
+
+**3. Slow-burn needs a scheduler and an event log.**
+- **Resolution job:** a cron or scheduled worker runs once a night, applies queued actions through the engine, and writes the results.
+- **Deterministic ordering:** decide up front how simultaneous or conflicting actions resolve. Use a seeded order if randomness is involved.
+- **Append-only event log:** every move, shot, gift, and death is stored as an event. The "while you were away" recap replays from it.
+- **Lazy AP accrual:** instead of a job that hands out AP, store `lastAccruedAt` and compute AP from elapsed time when needed.
+
+### 4.3 Hosting notes
+
+- **Database:** Postgres (Supabase, Neon, or Railway), or SQLite to start.
+- **Scheduled jobs:** free tiers on Render and similar hosts often sleep the process, which can break a nightly job. Check that your host runs scheduled tasks reliably, or use its built-in cron.
+- **Same-origin first:** serving the client from the same server avoids CORS and cross-origin cookie problems. Revisit if you split deployments.
+
+### 4.4 Rendering and updates
 
 - **Rendering:** SVG or CSS Grid is fine for small boards. For larger boards with lots of animation, PixiJS or Canvas will scale better.
-- **Real-time updates:** WebSockets keep the board and feed live while a player has the app open.
-
-> **Slow-burn note:** since actions resolve on a schedule, you'll also need a scheduled job or worker to run the resolution step, plus a persistent event log that the recap can replay from.
+- **Updates:** with slow-burn, players aren't watching a live board, so plain fetching or polling is enough at first. Add WebSockets later only for chat or while the recap is open.
 
 ---
 
 ## 5. Build checklist
 
 Use this to track progress.
+
+**Architecture**
+- [ ] Repo set up with `/engine`, `/server`, `/client`
+- [ ] Pure engine with tests: `(state, actions) -> (newState, events)`
+- [ ] Database schema (players, tanks, queued actions, event log)
+- [ ] Server-authoritative API (client never holds real state)
+- [ ] Lazy AP accrual via `lastAccruedAt`
 
 **Foundation**
 - [ ] Grid board rendering with zoom and pan
@@ -172,3 +213,5 @@ Use this to track progress.
 - What visual identity fits best (radar/CRT, diorama, flat vector)?
 - How often does AP accrue, and when does resolution run?
 - Which notification channels will players get (push, email, Discord)?
+- How are simultaneous or conflicting actions ordered during overnight resolution?
+- Which host and database will you use, and does the host run scheduled jobs reliably?
