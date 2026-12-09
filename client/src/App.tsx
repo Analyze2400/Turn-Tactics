@@ -27,7 +27,20 @@ export default function App() {
 
   function handleTileClick(x: number, y: number) {
     const tankHere = tanks.find(t => t.hp > 0 && t.x === x && t.y === y);
-    if (tankHere) { setSelectedId(tankHere.id); return; }
+    if (tankHere) {
+      if (selected && tankHere.id !== selected.id && dist(selected, tankHere) <= selected.range
+        && selected.ap > 0) {
+        const { state, events } = applyAction(game, {
+          type: "shoot", 
+          tankId: selected.id,
+          targetId: tankHere.id,
+        });
+        setGame(state);
+        setLog(prev => [...events, ...prev].slice(0, 8));
+        setSelectedId(tankHere.id);
+        return;
+        }
+    }
     if (!selected) return;
 
     // The engine decides whether this is legal. The UI only asks.
@@ -85,6 +98,8 @@ function describe(e: GameEvent): string {
   switch (e.type) {
     case "moved":    return `${e.tankId} moved to (${e.x}, ${e.y})`;
     case "rejected": return `Rejected: ${e.reason}`;
+    case "shot": return `${e.tankId} shot ${e.targetId}. He has ${e.hpLeft} HP left`;
+    case "died": return `${e.tankId} died`;
     default:         return e.type;
   }
 }
