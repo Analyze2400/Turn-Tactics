@@ -4,5 +4,9 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
-  server: { fs: { allow: [".."] } },
+  server: {
+    fs: { allow: [".."] },
+    proxy: { "/api": "http://localhost:3001" }
+  },
+  
 })

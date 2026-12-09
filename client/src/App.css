@@ -18,3 +18,30 @@ body { margin: 0; background: #12151c; color: #e6e9f0; font-family: system-ui, s
 .pips i { width: 6px; height: 6px; border-radius: 50%; background: #0b0d12; }
 
 .hud { min-width: 220px; }
+.tile { transition: background 0.1s, transform 0.1s; }
+.tile:hover { background: #26304a; }
+.tile.in-range:hover { background: #34426b; }
+.tile:active { transform: scale(0.94); }
+.join { flex-direction: column; align-items: flex-start; max-width: 320px; }
+.join input, .hud input { padding: 8px; border-radius: 6px; border: 1px solid #333b4d; background: #1c212d; color: inherit; }
+button { padding: 8px 12px; border-radius: 6px; border: 1px solid #333b4d; background: #232a3a; color: inherit; cursor: pointer; }
+button:hover { background: #2d3750; }
+.error { color: #ff8a8a; }
+
+.modes { display: flex; gap: 6px; margin: 12px 0; }
+.modes button.active { background: #4f8cff; border-color: #4f8cff; color: #0b0d12; font-weight: 700; }
+.amount { display: block; margin-bottom: 8px; }
+.amount input { width: 70px; margin-left: 8px; }
+
+.hint { min-height: 3em; color: #f5d98a; }
+.muted { color: #8b93a7; }
+.timer { color: #9ad1ff; }
+.hud { max-width: 300px; }
+.hud ol, .hud ul { padding-left: 20px; }
+button.link { margin-top: 16px; background: none; border: none; color: #8b93a7; text-decoration: underline; }
+
+.tank.mine { outline: 3px solid #fff; }
+.tank.targeted { box-shadow: 0 0 0 3px #ff5d73; }
+.ghost { position: absolute; width: 70%; height: 70%; border: 2px dashed #fff; border-radius: 8px;
+         display: grid; place-items: center; opacity: .7; font-weight: 700; }
+.tile { position: relative; }

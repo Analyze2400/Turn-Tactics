@@ -1,6 +1,6 @@
 // engine/engine.test.ts
 import { test, expect } from "vitest";
-import { applyAction } from "./engine";
+import { applyAction, accrueAP } from "./engine";
 
 const start = () => ({
   width: 10, height: 10,
@@ -132,4 +132,17 @@ test("can't gift to a dead tank", () => {
   const s = patch("b", { hp: 0 });
   const { events } = applyAction(s, { type: "gift", tankId: "a", targetId: "b", amount: 1 });
   expect(events[0].type).toBe("rejected");
+});
+
+test("accrueAP gives living tanks AP and skips dead ones", () => {
+  const s = patch("b", { hp: 0 });
+  const { state, events } = accrueAP(s, 2);
+  expect(state.tanks.a.ap).toBe(5);
+  expect(state.tanks.b.ap).toBe(3);
+  expect(events).toEqual([{ type: "accrued", amount: 2 }]);
+});
+
+test("accrueAP with 0 does nothing", () => {
+  const s = start();
+  expect(accrueAP(s, 0)).toEqual({ state: s, events: [] });
 });

@@ -55,3 +55,13 @@ export function applyAction(
 
   return reject("not implemented yet");
 }
+
+export function accrueAP(
+  state: GameState, amount: number
+): { state: GameState; events: GameEvent[] } {
+  if (amount < 1) return { state, events: [] };
+  const tanks = Object.fromEntries(
+    Object.entries(state.tanks).map(([id, t]) => [id, t.hp > 0 ? { ...t, ap: t.ap + amount } : t])
+  );
+  return { state: { ...state, tanks }, events: [{ type: "accrued", amount }] };
+}
