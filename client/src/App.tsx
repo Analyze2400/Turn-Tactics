@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { dist } from "../../engine/engine";
-import type { GameState, GameEvent, Action, Tank } from "../../engine/types";
+import type { GameState, GameEvent, Action } from "../../engine/types";
 import "./App.css";
 
-type StateRes = { game: GameState; resolution: number; nextResolveAt: number };
+type StateRes = {
+  game: GameState;
+  resolution: number;
+  nextResolveAt: number;
+  status: "open" | "started" | "finished";
+  finishedAt: number | null;
+  winner: string | null;   // tank name of the last survivor, once the match ends
+};
 type QueuedAction = { id: number; action: Action; submittedAt: string };
 type RecapRes = {
   resolution: number;
@@ -79,8 +86,6 @@ export default function App() {
   const [view, setView] = useState<View>(() => (userToken ? "lobby-dashboard" : "landing"));
   const [showRules, setShowRules] = useState(false);
   const [authError, setAuthError] = useState("");
-  const [regUsername, setRegUsername] = useState("");
-  const [regPassword, setRegPassword] = useState("");
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
 
@@ -456,6 +461,9 @@ export default function App() {
           {(lobbyError || lobbyRefreshError) && (
             <p className="error">{lobbyError || lobbyRefreshError}</p>
           )}
+          {lobby.status === "finished" && lobby.gameId && (
+            <button className="btn" onClick={() => { setGameId(lobby.gameId); refreshGame(lobby.gameId); setView("game"); }}>View Final Board</button>
+          )}
           <button className="btn link" onClick={() => { setView("lobby-dashboard"); setLobbyId(""); setLobby(null); }}>Leave Lobby</button>
           <button className="btn link" onClick={logout}>Log Out</button>
         </div>
@@ -466,6 +474,8 @@ export default function App() {
   // Game / Spectator
   if ((view === "game" || view === "spectator") && state) {
     const isSpectator = view === "spectator" || !userToken || !myId;
+    const finished = state.status === "finished";
+    const boardLocked = isSpectator || finished;
     const tiles = [];
     for (let y = 0; y < state.game.height; y++) {
       for (let x = 0; x < state.game.width; x++) {
@@ -473,7 +483,7 @@ export default function App() {
         const inRange = mine && dist({ x: px, y: py }, { x, y }) <= mine.range && !(x === px && y === py);
         const ghost = ghosts.get(`${x},${y}`);
         tiles.push(
-          <div key={`${x},${y}`} className={"tile" + (inRange ? " in-range" : "")} onClick={() => isSpectator ? undefined : handleTileClick(x, y)}>
+          <div key={`${x},${y}`} className={"tile" + (inRange ? " in-range" : "")} onClick={() => boardLocked ? undefined : handleTileClick(x, y)}>
             {ghost && <div className="ghost">{ghost}</div>}
             {tank && (
               <div className={"tank" + (tank.id === myId ? " mine" : "") + (targeted.has(tank.id) ? " targeted" : "")} style={{ background: colorOf(tank.id) }}>
@@ -490,36 +500,43 @@ export default function App() {
       <div className="app">
         <div className="board" style={{ "--cols": state.game.width } as CSSProperties}>{tiles}</div>
         <aside className="hud">
-          <h2>{mine?.name ?? "Spectator"} {mine ? `#${mine.playerNumber}` : ""}{mine?.hp <= 0 && " (destroyed)"}</h2>
-          {!isSpectator && (
+          <h2>{mine?.name ?? "Spectator"} {mine ? `#${mine.playerNumber}` : ""}{mine && mine.hp <= 0 && " (destroyed)"}</h2>
+          {finished && (
+            <p className="timer">{state.winner ? `Match over — ${state.winner} wins!` : "Match over — nobody left standing."}</p>
+          )}
+          {!isSpectator && mine && (
             <>
               <p>HP {mine.hp} · AP {mine.ap} · Range {mine.range}</p>
-              <p className="muted">After your queue: AP {projectedAp}</p>
-              <p className="timer">Next resolution in {countdown(state.nextResolveAt - now)}</p>
-              <div className="modes">
-                {(["move", "shoot", "gift"] as Mode[]).map(m => (
-                  <button key={m} className={mode === m ? "active" : ""} onClick={() => setMode(m)}>{m}</button>
-                ))}
-              </div>
-              {mode === "gift" && (
-                <label className="amount">AP to gift
-                  <input type="number" min={1} value={amount} onChange={e => setAmount(Number(e.target.value))} />
-                </label>
-              )}
-              <p className="hint">{hint}</p>
-              <h3>Your queue ({queue.length})</h3>
-              {queue.length === 0 ? <p className="muted">Nothing queued.</p> : (
-                <ol>{queue.map(q => {
-                  const isLatest = q.id === queue[queue.length - 1]?.id;
-                  return (
-                    <li key={q.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      {describeAction(q.action, n)}
-                      {isLatest && (
-                        <button className="link" onClick={() => removeQueueAction(q.id)}>Undo</button>
-                      )}
-                    </li>
-                  );
-                })}</ol>
+              {!finished && (
+                <>
+                  <p className="muted">After your queue: AP {projectedAp}</p>
+                  <p className="timer">Next resolution in {countdown(state.nextResolveAt - now)}</p>
+                  <div className="modes">
+                    {(["move", "shoot", "gift"] as Mode[]).map(m => (
+                      <button key={m} className={mode === m ? "active" : ""} onClick={() => setMode(m)}>{m}</button>
+                    ))}
+                  </div>
+                  {mode === "gift" && (
+                    <label className="amount">AP to gift
+                      <input type="number" min={1} value={amount} onChange={e => setAmount(Number(e.target.value))} />
+                    </label>
+                  )}
+                  <p className="hint">{hint}</p>
+                  <h3>Your queue ({queue.length})</h3>
+                  {queue.length === 0 ? <p className="muted">Nothing queued.</p> : (
+                    <ol>{queue.map(q => {
+                      const isLatest = q.id === queue[queue.length - 1]?.id;
+                      return (
+                        <li key={q.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          {describeAction(q.action, n)}
+                          {isLatest && (
+                            <button className="link" onClick={() => removeQueueAction(q.id)}>Undo</button>
+                          )}
+                        </li>
+                      );
+                    })}</ol>
+                  )}
+                </>
               )}
               <h3>While you were away</h3>
               {recap && recap.events.length > 0 ? (
@@ -559,6 +576,7 @@ function describeEvent(e: GameEvent, n: (id: string) => string): string {
     case "died":     return `${n(e.tankId)} was destroyed`;
     case "gifted":   return `${n(e.tankId)} gave ${e.amount} AP to ${n(e.targetId)}`;
     case "accrued":  return `Everyone gained ${e.amount} AP`;
+    case "won":      return `${n(e.tankId)} is the last tank standing — match over`;
     case "rejected": return `Your action failed: ${e.reason}`;
   }
 }

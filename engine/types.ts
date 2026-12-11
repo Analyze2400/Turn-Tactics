@@ -22,4 +22,5 @@ export type GameEvent =
   | { type: "died"; tankId: string }
   | { type: "gifted"; tankId: string; targetId: string; amount: number}
   | { type: "rejected"; action: Action; reason: string }
-  | { type: "accrued"; amount: number};
+  | { type: "accrued"; amount: number}
+  | { type: "won"; tankId: string };

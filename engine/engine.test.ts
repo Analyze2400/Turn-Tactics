@@ -5,8 +5,8 @@ import { applyAction, accrueAP } from "./engine";
 const start = () => ({
   width: 10, height: 10,
   tanks: {
-    a: { id: "a", name: "Ann", x: 1, y: 1, hp: 3, ap: 3, range: 2 },
-    b: { id: "b", name: "Ben", x: 3, y: 1, hp: 3, ap: 3, range: 2 },
+    a: { id: "a", name: "Ann", x: 1, y: 1, hp: 3, ap: 3, range: 2, playerNumber: 1 },
+    b: { id: "b", name: "Ben", x: 3, y: 1, hp: 3, ap: 3, range: 2, playerNumber: 2 },
   },
 });
 

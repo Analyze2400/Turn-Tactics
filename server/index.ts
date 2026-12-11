@@ -10,6 +10,12 @@ app.use(express.json());
 
 // ---------- helpers ----------
 
+// @types/express types route params as `string | string[]` (ParamsDictionary),
+// so coerce one to a plain string before using it as a lookup key.
+function pathParam(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
 function generateLobbyCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
@@ -63,6 +69,22 @@ function findGameForPlayer(username: string): { lobbyId: string; gameId: string;
   return undefined;
 }
 
+// End a match for good: stop its scheduler, drop its queue, record the winner.
+function finishLobby(lobby: Lobby, winnerId: string | undefined, now = Date.now()) {
+  const gameId = lobby.gameId;
+  if (gameId) {
+    const session = db.games[gameId];
+    if (session) {
+      session.queue = [];
+      session.nextResolveAt = Number.MAX_SAFE_INTEGER; // never due again
+    }
+  }
+  lobby.status = "finished";
+  lobby.finishedAt = now;
+  if (winnerId) lobby.winnerId = winnerId;
+  else delete lobby.winnerId;
+}
+
 function resolveGame(gameId: string, now = Date.now()) {
   const session = db.games[gameId];
   if (!session) return;
@@ -111,7 +133,15 @@ function resolveGame(gameId: string, now = Date.now()) {
   }
   session.queue = [];
 
-  session.nextResolveAt = now + lobby.settings.resolveIntervalMs;
+  // 3. End the match once a single tank is left standing (or none at all)
+  const survivors = Object.values(session.game.tanks).filter(t => t.hp > 0);
+  if (survivors.length <= 1) {
+    const winner = survivors[0];
+    if (winner) record([{ type: "won", tankId: winner.id }]);
+    finishLobby(lobby, winner?.id, now);
+  } else {
+    session.nextResolveAt = now + lobby.settings.resolveIntervalMs;
+  }
   save(db);
 }
 
@@ -200,7 +230,7 @@ app.post("/api/lobbies", requireAuth, (req, res) => {
 
 // Get lobby details
 app.get("/api/lobbies/:id", requireAuth, (req, res) => {
-  const lobby = db.lobbies[req.params.id];
+  const lobby = db.lobbies[pathParam(req.params.id)];
   if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
   const username = res.locals.username as string;
   const isMember = lobby.players.some(p => p.username === username);
@@ -212,7 +242,7 @@ app.get("/api/lobbies/:id", requireAuth, (req, res) => {
 
 // Join a lobby
 app.post("/api/lobbies/:id/join", requireAuth, (req, res) => {
-  const lobby = db.lobbies[req.params.id];
+  const lobby = db.lobbies[pathParam(req.params.id)];
   if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
   if (lobby.status !== "open") { res.status(409).json({ error: "lobby is not open" }); return; }
   const username = res.locals.username as string;
@@ -242,7 +272,7 @@ app.post("/api/lobbies/join-by-code", requireAuth, (req, res) => {
 
 // Start a match (owner only, 4+ players)
 app.post("/api/lobbies/:id/start", requireAuth, (req, res) => {
-  const lobby = db.lobbies[req.params.id];
+  const lobby = db.lobbies[pathParam(req.params.id)];
   if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
   const username = res.locals.username as string;
   if (lobby.ownerId !== username) { res.status(403).json({ error: "only the owner can start" }); return; }
@@ -288,7 +318,16 @@ app.get("/api/state", (req, res) => {
   if (!gameId) { res.status(400).json({ error: "gameId required" }); return; }
   const session = db.games[gameId];
   if (!session) { res.status(404).json({ error: "game not found" }); return; }
-  res.json({ game: session.game, resolution: session.resolution, nextResolveAt: session.nextResolveAt });
+  const lobby = Object.values(db.lobbies).find(l => l.gameId === gameId);
+  const winner = lobby?.winnerId ? session.game.tanks[lobby.winnerId] : undefined;
+  res.json({
+    game: session.game,
+    resolution: session.resolution,
+    nextResolveAt: session.nextResolveAt,
+    status: lobby?.status ?? "started",
+    finishedAt: lobby?.finishedAt ?? null,
+    winner: winner?.name ?? null,
+  });
 });
 
 // Private: who am I, and what have I queued? (scoped to a game)
@@ -366,8 +405,26 @@ app.get("/api/recap", requireAuth, (req, res) => {
 
 // ---------- dev route ----------
 
-// Dev: end a match immediately (no auth - dev only).
-// Accepts { gameId } or { lobbyId }; with neither, finishes every started lobby.
+// Dev-only: disabled in production, reachable from localhost only unless
+// DEV_TOKEN is set (then requests must send it as the x-dev-token header).
+const devToken = process.env.DEV_TOKEN ?? "";
+
+app.use("/api/dev", (req, res, next) => {
+  if (process.env.NODE_ENV === "production") { res.status(404).json({ error: "not found" }); return; }
+  if (devToken) {
+    if (req.get("x-dev-token") !== devToken) { res.status(401).json({ error: "invalid dev token" }); return; }
+    next(); return;
+  }
+  const addr = req.socket.remoteAddress ?? "";
+  const ip = addr.startsWith("::ffff:") ? addr.slice(7) : addr;
+  if (ip !== "127.0.0.1" && ip !== "::1") {
+    res.status(403).json({ error: "dev routes are localhost only" }); return;
+  }
+  next();
+});
+
+// End a match immediately. Accepts { gameId } or { lobbyId }; with neither
+// it finishes every started lobby.
 app.post("/api/dev/finish", (req, res) => {
   const { gameId, lobbyId } = req.body ?? {};
   let candidates: (Lobby | undefined)[];
@@ -379,17 +436,7 @@ app.post("/api/dev/finish", (req, res) => {
   if (targets.length === 0) { res.status(404).json({ error: "no started match found" }); return; }
 
   const now = Date.now();
-  for (const lobby of targets) {
-    const gid = lobby.gameId;
-    if (!gid) continue;
-    const session = db.games[gid];
-    if (session) {
-      session.queue = [];                               // drop anything queued for the next tick
-      session.nextResolveAt = Number.MAX_SAFE_INTEGER;  // stop the scheduler for this game
-    }
-    lobby.status = "finished";
-    lobby.finishedAt = now;
-  }
+  for (const lobby of targets) finishLobby(lobby, undefined, now);
   save(db);
   res.json({ finished: targets.length, lobbies: targets });
 });
@@ -435,4 +482,9 @@ function parseAction(tankId: string, body: any): Action | null {
   }
 }
 
-app.listen(3001, () => console.log("Server on http://localhost:3001"));
+app.listen(3001, () => {
+  console.log("Server on http://localhost:3001");
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`Dev routes enabled at /api/dev (${devToken ? "x-dev-token required" : "localhost only"})`);
+  }
+});

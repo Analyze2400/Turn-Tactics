@@ -28,7 +28,11 @@
     "edd227c6-789a-4c4c-afa7-aefb2fa9b9f9": "d8634373",
     "d5107cf4-85ba-459f-a928-fa76aab90eb2": "cef7134e",
     "7cca2eb6-33e0-44e9-bcbe-58a2c1f6105d": "d714e499",
-    "508bd02c-76f4-4f3a-889a-2d33dc2787cf": "1ecf1d2b"
+    "508bd02c-76f4-4f3a-889a-2d33dc2787cf": "1ecf1d2b",
+    "54f0fdd3-f714-463c-89da-b9807c69845d": "3bd0c0a3",
+    "48717dce-dc39-4b27-aa6e-4854b353e385": "30af74ca",
+    "1f98b02e-605d-4655-bc9e-c214eb3e4c94": "36bd2b8a",
+    "749460eb-1966-4154-b2e9-b371fe58c661": "6facb035"
   },
   "queue": [],
   "log": [
@@ -330,7 +334,7 @@
         "boardWidth": 12,
         "boardHeight": 12
       },
-      "status": "started",
+      "status": "finished",
       "players": [
         {
           "username": "test",
@@ -359,7 +363,9 @@
       ],
       "createdAt": 1796964772358,
       "startedAt": 1796964864217,
-      "gameId": "1879fe23-9130-433d-b6c3-59a9b3d97c15"
+      "gameId": "1879fe23-9130-433d-b6c3-59a9b3d97c15",
+      "finishedAt": 1797013462617,
+      "winnerId": "cef7134e"
     }
   },
   "games": {
@@ -447,7 +453,7 @@
             "x": 5,
             "y": 6,
             "hp": 3,
-            "ap": 25,
+            "ap": 152,
             "range": 2,
             "playerNumber": 2
           },
@@ -1093,12 +1099,28 @@
             "type": "accrued",
             "amount": 1
           }
+        },
+        {
+          "resolution": 35,
+          "at": "2026-12-11T18:24:22.617Z",
+          "event": {
+            "type": "accrued",
+            "amount": 127
+          }
+        },
+        {
+          "resolution": 35,
+          "at": "2026-12-11T18:24:22.617Z",
+          "event": {
+            "type": "won",
+            "tankId": "cef7134e"
+          }
         }
       ],
-      "resolution": 34,
+      "resolution": 35,
       "nextActionId": 34,
-      "lastAccruedAt": 1796975064217,
-      "nextResolveAt": 1796975380346
+      "lastAccruedAt": 1797013164217,
+      "nextResolveAt": 9007199254740991
     }
   }
 }

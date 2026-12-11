@@ -34,6 +34,7 @@ export type Lobby = {
   startedAt?: number;
   gameId?: string;        // set once the match starts
   finishedAt?: number;    // set once the match is ended
+  winnerId?: string;      // tank left standing when the match ended
 };
 
 export type GameSession = {
