@@ -19,6 +19,7 @@ export type LobbyPlayer = {
   username: string;
   tankId?: string;        // assigned when the match starts
   joinedAt: number;
+  isBot?: boolean;        // test bot: joined by the host, never queues actions
 };
 
 export type Lobby = {
@@ -35,6 +36,7 @@ export type Lobby = {
   gameId?: string;        // set once the match starts
   finishedAt?: number;    // set once the match is ended
   winnerId?: string;      // tank left standing when the match ended
+  endedEarly?: boolean;   // true when the host ended the match before it was won
 };
 
 export type GameSession = {

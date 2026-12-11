@@ -23,4 +23,5 @@ export type GameEvent =
   | { type: "gifted"; tankId: string; targetId: string; amount: number}
   | { type: "rejected"; action: Action; reason: string }
   | { type: "accrued"; amount: number}
-  | { type: "won"; tankId: string };
+  | { type: "won"; tankId: string }
+  | { type: "ended"; by: string };   // match stopped early by the host

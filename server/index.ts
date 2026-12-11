@@ -2,7 +2,7 @@ import express from "express";
 import crypto from "node:crypto";
 import { applyAction, accrueAP } from "../engine/engine";
 import type { Action, GameEvent, GameState } from "../engine/types";
-import { load, save, type DB, type Lobby, type LobbySettings, type LobbyStatus, type GameSession, type User, hashPassword, verifyPassword } from "./store";
+import { load, save, type DB, type Lobby, type LobbyPlayer, type LobbySettings, type LobbyStatus, type GameSession, type User, hashPassword, verifyPassword } from "./store";
 
 const db: DB = load();
 const app = express();
@@ -56,6 +56,22 @@ function placeTanksRandomly(state: GameState, playerOrder: string[]): GameState 
 
 function findLobbyByCode(code: string): Lobby | undefined {
   return Object.values(db.lobbies).find(l => l.code === code);
+}
+
+function findLobbyByGameId(gameId: string): Lobby | undefined {
+  return Object.values(db.lobbies).find(l => l.gameId === gameId);
+}
+
+// Bots are ordinary lobby players flagged with isBot. Nothing ever queues
+// actions for them, so they sit still and exist purely as test targets.
+function nextBotName(lobby: Lobby): string {
+  const taken = new Set(lobby.players.map(p => p.username));
+  for (let i = 1; ; i++) {
+    const name = `Bot ${i}`;
+    // Skip names already in this lobby and any registered account, so a bot can
+    // never shadow a real user.
+    if (!taken.has(name) && !db.users[name]) return name;
+  }
 }
 
 function findGameForPlayer(username: string): { lobbyId: string; gameId: string; session: GameSession } | undefined {
@@ -270,6 +286,39 @@ app.post("/api/lobbies/join-by-code", requireAuth, (req, res) => {
   res.json({ lobby });
 });
 
+// Add a bot player (owner only, open lobby). Bots never act on their own.
+app.post("/api/lobbies/:id/bots", requireAuth, (req, res) => {
+  const lobby = db.lobbies[pathParam(req.params.id)];
+  if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.ownerId !== username) { res.status(403).json({ error: "only the owner can add bots" }); return; }
+  if (lobby.status !== "open") { res.status(409).json({ error: "lobby is not open" }); return; }
+  if (lobby.players.length >= lobby.settings.boardWidth * lobby.settings.boardHeight) {
+    res.status(409).json({ error: "lobby is full" }); return;
+  }
+
+  const bot: LobbyPlayer = { username: nextBotName(lobby), joinedAt: Date.now(), isBot: true };
+  lobby.players.push(bot);
+  save(db);
+  res.json({ lobby });
+});
+
+// Remove a bot player (owner only, open lobby)
+app.delete("/api/lobbies/:id/bots/:name", requireAuth, (req, res) => {
+  const lobby = db.lobbies[pathParam(req.params.id)];
+  if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.ownerId !== username) { res.status(403).json({ error: "only the owner can remove bots" }); return; }
+  if (lobby.status !== "open") { res.status(409).json({ error: "lobby is not open" }); return; }
+
+  const name = pathParam(req.params.name);
+  const idx = lobby.players.findIndex(p => p.isBot === true && p.username === name);
+  if (idx === -1) { res.status(404).json({ error: "bot not found" }); return; }
+  lobby.players.splice(idx, 1);
+  save(db);
+  res.json({ lobby });
+});
+
 // Start a match (owner only, 4+ players)
 app.post("/api/lobbies/:id/start", requireAuth, (req, res) => {
   const lobby = db.lobbies[pathParam(req.params.id)];
@@ -310,6 +359,34 @@ app.post("/api/lobbies/:id/start", requireAuth, (req, res) => {
   res.json({ gameId, lobby });
 });
 
+// End a match early (host/owner only). The queue is dropped and the scheduler is
+// stopped, so everyone sees the final board. No winner is recorded: the match
+// stopped before a last tank was standing.
+app.post("/api/games/:gameId/finish", requireAuth, (req, res) => {
+  const gameId = pathParam(req.params.gameId);
+  const lobby = findLobbyByGameId(gameId);
+  if (!lobby) { res.status(404).json({ error: "match not found" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.ownerId !== username) { res.status(403).json({ error: "only the host can end the match" }); return; }
+  if (lobby.status !== "started") { res.status(409).json({ error: "match is not active" }); return; }
+
+  const now = Date.now();
+  const session = db.games[gameId];
+  if (session) {
+    // Log the early end under its own resolution so it shows up in every recap.
+    session.resolution += 1;
+    session.log.push({
+      resolution: session.resolution,
+      at: new Date(now).toISOString(),
+      event: { type: "ended", by: username },
+    });
+  }
+  lobby.endedEarly = true;
+  finishLobby(lobby, undefined, now);
+  save(db);
+  res.json({ lobby });
+});
+
 // ---------- game routes ----------
 
 // Public: board state for a specific game (also usable by spectators)
@@ -326,6 +403,7 @@ app.get("/api/state", (req, res) => {
     nextResolveAt: session.nextResolveAt,
     status: lobby?.status ?? "started",
     finishedAt: lobby?.finishedAt ?? null,
+    endedEarly: Boolean(lobby?.endedEarly),
     winner: winner?.name ?? null,
   });
 });
@@ -334,10 +412,14 @@ app.get("/api/state", (req, res) => {
 app.get("/api/me", requireAuth, (req, res) => {
   const { gameId } = req.query as { gameId?: string };
   const username = res.locals.username as string;
-  const found = gameId ? db.games[gameId] : findGameForPlayer(username)?.session;
-  if (!found) { res.json({ tankId: "", queue: [] }); return; }
-  const tank = Object.values(found.game.tanks).find(t => t.name === username);
-  res.json({ tankId: tank?.id ?? "", queue: found.queue.filter(q => q.action.tankId === tank?.id) });
+  const active = gameId ? undefined : findGameForPlayer(username);
+  const session = gameId ? db.games[gameId] : active?.session;
+  const lobby = gameId ? findLobbyByGameId(gameId) : (active ? db.lobbies[active.lobbyId] : undefined);
+  // Used by the in-game HUD: only the host gets the "End Now" control.
+  const isHost = Boolean(lobby && lobby.ownerId === username);
+  if (!session) { res.json({ tankId: "", queue: [], isHost }); return; }
+  const tank = Object.values(session.game.tanks).find(t => t.name === username);
+  res.json({ tankId: tank?.id ?? "", queue: session.queue.filter(q => q.action.tankId === tank?.id), isHost });
 });
 
 // Private: queue an action for the next resolution (scoped to a game)
