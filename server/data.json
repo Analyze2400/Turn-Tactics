@@ -1,0 +1,1104 @@
+{
+  "game": {
+    "width": 12,
+    "height": 12,
+    "tanks": {
+      "632619a5": {
+        "id": "632619a5",
+        "name": "Ben",
+        "x": 5,
+        "y": 4,
+        "hp": 3,
+        "ap": 78,
+        "range": 2,
+        "playerNumber": 1
+      }
+    }
+  },
+  "players": {
+    "df1f5a62-40d6-4575-bafd-a81cf9d5d4ea": "632619a5",
+    "97ae8b8e-a2a0-40a7-8f92-619cf2690f0e": "bb07bf5b",
+    "ae5dd553-2574-49f6-8818-99ccf97acc46": "7a0e794d",
+    "3f92d212-15a0-4dc3-a2f1-b67c60fc7a15": "c1099d2e",
+    "2b9a8717-14c3-4d42-a0bd-024a8490ca7c": "676a4108",
+    "c1dc9e41-3434-4285-aca2-9e2f38f64abb": "fe748944",
+    "688f3ad8-cb81-4275-beab-78eff9be65aa": "4b4d2c87",
+    "febd754f-7a97-471e-a589-8d75c1041beb": "379dcd4d",
+    "5eb32ef1-79d4-4c69-8c64-08ebcbd10ecf": "b799ba30",
+    "edd227c6-789a-4c4c-afa7-aefb2fa9b9f9": "d8634373",
+    "d5107cf4-85ba-459f-a928-fa76aab90eb2": "cef7134e",
+    "7cca2eb6-33e0-44e9-bcbe-58a2c1f6105d": "d714e499",
+    "508bd02c-76f4-4f3a-889a-2d33dc2787cf": "1ecf1d2b"
+  },
+  "queue": [],
+  "log": [
+    {
+      "resolution": 1,
+      "at": "2026-12-11T00:51:26.223Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 2,
+      "at": "2026-12-11T00:52:26.226Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 9,
+        "y": 4
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 8,
+        "y": 4
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 8,
+        "y": 3
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 7,
+        "y": 3
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 7,
+        "y": 4
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 6,
+        "y": 4
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 6,
+        "y": 3
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 5,
+        "y": 3
+      }
+    },
+    {
+      "resolution": 3,
+      "at": "2026-12-11T00:53:26.245Z",
+      "event": {
+        "type": "moved",
+        "tankId": "632619a5",
+        "x": 5,
+        "y": 4
+      }
+    },
+    {
+      "resolution": 4,
+      "at": "2026-12-11T00:54:26.264Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 5,
+      "at": "2026-12-11T00:55:26.281Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 6,
+      "at": "2026-12-11T00:56:26.295Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 7,
+      "at": "2026-12-11T00:57:26.316Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 8,
+      "at": "2026-12-11T00:58:26.335Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 9,
+      "at": "2026-12-11T00:59:26.341Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 10,
+      "at": "2026-12-11T01:00:26.357Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 11,
+      "at": "2026-12-11T01:01:26.367Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 12,
+      "at": "2026-12-11T01:02:26.392Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 13,
+      "at": "2026-12-11T01:03:26.409Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    },
+    {
+      "resolution": 14,
+      "at": "2026-12-11T01:04:26.431Z",
+      "event": {
+        "type": "accrued",
+        "amount": 6
+      }
+    }
+  ],
+  "resolution": 14,
+  "nextActionId": 10,
+  "lastAccruedAt": 1796951066209,
+  "nextResolveAt": 1796951126431,
+  "users": {
+    "test": {
+      "username": "test",
+      "passwordHash": "7437ef6fdcbf82c6550870604d451f15:a851b14199a6a8862e648c2c83a6fee14e8c513661bf40a46e14111382b0984c064486a63fcc0233f99ffeece82d63b5da207c22937c99a793aadbe5ceda9a88",
+      "createdAt": 1796954764703
+    },
+    "test2": {
+      "username": "test2",
+      "passwordHash": "fcb1709c71dbd4824a5af9abea1ad2d8:9fe9de282f7ead51b25319a0722a280564cf98e787cbe51cbd29a12e9359eaa9394e697bd18a7b7ac362e87c82a780de0f76e210bf8a4ed65f9ad0e34dfa5f98",
+      "createdAt": 1796963817758
+    },
+    "test3": {
+      "username": "test3",
+      "passwordHash": "34f806d5f2631df932b29a38344077a2:b75e3dbcf4092095a36be667c9c35f863159e9f813314f4c54f4ee13b2637460fe0c9304efca1ab88af2efc2c2acadd792f16d401b82b30c07751a24eb49b587",
+      "createdAt": 1796963868408
+    },
+    "test4": {
+      "username": "test4",
+      "passwordHash": "a926d75c02de40aa20128224c6d8f3df:c3e2fa68e99df8a363bf74a1f331b2e4a32ce3dd375294b917985ff4823cf0e9e1a0bd8e5c6e9086a05355a9c937dc376ee67f763cf067521437f083c41222e9",
+      "createdAt": 1796963892524
+    }
+  },
+  "sessions": {
+    "53cabaa6-ca61-48fc-a28a-4eae94a210a0": "test",
+    "c9d607aa-5128-4055-94e0-e7a8cc0a5e7e": "test2",
+    "de609e32-e6ff-4ba5-9c8d-f1775e5c1b8a": "test3",
+    "c67c2d3b-e7d3-48cf-88f5-d1effdef4f70": "test4",
+    "25d35e4c-309f-4207-a2ab-8c4d964ca250": "test2",
+    "67a50a59-4c5f-425b-b44f-65f8bc9f2d98": "test3"
+  },
+  "lobbies": {
+    "8932685e-17d6-4ff7-ad7e-696e3f08184c": {
+      "id": "8932685e-17d6-4ff7-ad7e-696e3f08184c",
+      "code": "4V55J5",
+      "ownerId": "test",
+      "name": "Test",
+      "isPublic": false,
+      "settings": {
+        "resolveIntervalMs": 300000,
+        "startingHP": 3,
+        "apPerResolution": 1,
+        "range": 2,
+        "boardWidth": 12,
+        "boardHeight": 12
+      },
+      "status": "finished",
+      "players": [
+        {
+          "username": "test",
+          "joinedAt": 1796963521284,
+          "tankId": "bb07bf5b",
+          "actionToken": "97ae8b8e-a2a0-40a7-8f92-619cf2690f0e"
+        },
+        {
+          "username": "test2",
+          "joinedAt": 1796963831581,
+          "tankId": "7a0e794d",
+          "actionToken": "ae5dd553-2574-49f6-8818-99ccf97acc46"
+        },
+        {
+          "username": "test3",
+          "joinedAt": 1796963879594,
+          "tankId": "c1099d2e",
+          "actionToken": "3f92d212-15a0-4dc3-a2f1-b67c60fc7a15"
+        },
+        {
+          "username": "test4",
+          "joinedAt": 1796963901406,
+          "tankId": "676a4108",
+          "actionToken": "2b9a8717-14c3-4d42-a0bd-024a8490ca7c"
+        }
+      ],
+      "createdAt": 1796963521284,
+      "startedAt": 1796964201200,
+      "gameId": "f1ad780e-0391-471b-9192-32b7bdd4d197",
+      "finishedAt": 1796964582220
+    },
+    "32cae314-1aa0-49a4-8494-de976f515758": {
+      "id": "32cae314-1aa0-49a4-8494-de976f515758",
+      "code": "KQ8RSJ",
+      "ownerId": "test",
+      "name": "Fart",
+      "isPublic": true,
+      "settings": {
+        "resolveIntervalMs": 300000,
+        "startingHP": 3,
+        "apPerResolution": 1,
+        "range": 2,
+        "boardWidth": 12,
+        "boardHeight": 12
+      },
+      "status": "started",
+      "players": [
+        {
+          "username": "test",
+          "joinedAt": 1796964772358,
+          "tankId": "d8634373",
+          "actionToken": "edd227c6-789a-4c4c-afa7-aefb2fa9b9f9"
+        },
+        {
+          "username": "test4",
+          "joinedAt": 1796964798427,
+          "tankId": "cef7134e",
+          "actionToken": "d5107cf4-85ba-459f-a928-fa76aab90eb2"
+        },
+        {
+          "username": "test2",
+          "joinedAt": 1796964841672,
+          "tankId": "d714e499",
+          "actionToken": "7cca2eb6-33e0-44e9-bcbe-58a2c1f6105d"
+        },
+        {
+          "username": "test3",
+          "joinedAt": 1796964852392,
+          "tankId": "1ecf1d2b",
+          "actionToken": "508bd02c-76f4-4f3a-889a-2d33dc2787cf"
+        }
+      ],
+      "createdAt": 1796964772358,
+      "startedAt": 1796964864217,
+      "gameId": "1879fe23-9130-433d-b6c3-59a9b3d97c15"
+    }
+  },
+  "games": {
+    "f1ad780e-0391-471b-9192-32b7bdd4d197": {
+      "game": {
+        "width": 12,
+        "height": 12,
+        "tanks": {
+          "bb07bf5b": {
+            "id": "bb07bf5b",
+            "name": "test",
+            "x": 1,
+            "y": 8,
+            "hp": 3,
+            "ap": 4,
+            "range": 2,
+            "playerNumber": 1
+          },
+          "7a0e794d": {
+            "id": "7a0e794d",
+            "name": "test2",
+            "x": 11,
+            "y": 6,
+            "hp": 3,
+            "ap": 4,
+            "range": 2,
+            "playerNumber": 2
+          },
+          "c1099d2e": {
+            "id": "c1099d2e",
+            "name": "test3",
+            "x": 6,
+            "y": 0,
+            "hp": 3,
+            "ap": 4,
+            "range": 2,
+            "playerNumber": 3
+          },
+          "676a4108": {
+            "id": "676a4108",
+            "name": "test4",
+            "x": 6,
+            "y": 9,
+            "hp": 3,
+            "ap": 4,
+            "range": 2,
+            "playerNumber": 4
+          }
+        }
+      },
+      "queue": [],
+      "log": [
+        {
+          "resolution": 1,
+          "at": "2026-12-11T04:48:28.987Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        }
+      ],
+      "resolution": 1,
+      "nextActionId": 1,
+      "lastAccruedAt": 1796964501200,
+      "nextResolveAt": 9007199254740991
+    },
+    "1879fe23-9130-433d-b6c3-59a9b3d97c15": {
+      "game": {
+        "width": 12,
+        "height": 12,
+        "tanks": {
+          "d8634373": {
+            "id": "d8634373",
+            "name": "test",
+            "x": 9,
+            "y": 1,
+            "hp": 0,
+            "ap": 2,
+            "range": 2,
+            "playerNumber": 1
+          },
+          "cef7134e": {
+            "id": "cef7134e",
+            "name": "test4",
+            "x": 5,
+            "y": 6,
+            "hp": 3,
+            "ap": 25,
+            "range": 2,
+            "playerNumber": 2
+          },
+          "d714e499": {
+            "id": "d714e499",
+            "name": "test2",
+            "x": 5,
+            "y": 4,
+            "hp": 0,
+            "ap": 16,
+            "range": 2,
+            "playerNumber": 3
+          },
+          "1ecf1d2b": {
+            "id": "1ecf1d2b",
+            "name": "test3",
+            "x": 1,
+            "y": 9,
+            "hp": 0,
+            "ap": 2,
+            "range": 2,
+            "playerNumber": 4
+          }
+        }
+      },
+      "queue": [],
+      "log": [
+        {
+          "resolution": 1,
+          "at": "2026-12-11T04:59:37.805Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 1,
+          "at": "2026-12-11T04:59:37.805Z",
+          "event": {
+            "type": "gifted",
+            "tankId": "d8634373",
+            "targetId": "cef7134e",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 1,
+          "at": "2026-12-11T04:59:37.805Z",
+          "event": {
+            "type": "moved",
+            "tankId": "d714e499",
+            "x": 2,
+            "y": 7
+          }
+        },
+        {
+          "resolution": 1,
+          "at": "2026-12-11T04:59:37.805Z",
+          "event": {
+            "type": "moved",
+            "tankId": "1ecf1d2b",
+            "x": 1,
+            "y": 9
+          }
+        },
+        {
+          "resolution": 1,
+          "at": "2026-12-11T04:59:37.805Z",
+          "event": {
+            "type": "gifted",
+            "tankId": "d8634373",
+            "targetId": "cef7134e",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 1,
+          "at": "2026-12-11T04:59:37.805Z",
+          "event": {
+            "type": "moved",
+            "tankId": "d8634373",
+            "x": 9,
+            "y": 1
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "shot",
+            "tankId": "cef7134e",
+            "targetId": "d8634373",
+            "hpLeft": 2
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "shot",
+            "tankId": "d714e499",
+            "targetId": "1ecf1d2b",
+            "hpLeft": 2
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "gifted",
+            "tankId": "1ecf1d2b",
+            "targetId": "d714e499",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "shot",
+            "tankId": "cef7134e",
+            "targetId": "d8634373",
+            "hpLeft": 1
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "shot",
+            "tankId": "d714e499",
+            "targetId": "1ecf1d2b",
+            "hpLeft": 1
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "gifted",
+            "tankId": "1ecf1d2b",
+            "targetId": "d714e499",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "shot",
+            "tankId": "cef7134e",
+            "targetId": "d8634373",
+            "hpLeft": 0
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "died",
+            "tankId": "d8634373"
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "shot",
+            "tankId": "d714e499",
+            "targetId": "1ecf1d2b",
+            "hpLeft": 0
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "died",
+            "tankId": "1ecf1d2b"
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "rejected",
+            "action": {
+              "type": "gift",
+              "tankId": "1ecf1d2b",
+              "targetId": "d714e499",
+              "amount": 1
+            },
+            "reason": "tank is not alive"
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "moved",
+            "tankId": "cef7134e",
+            "x": 10,
+            "y": 1
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "moved",
+            "tankId": "cef7134e",
+            "x": 9,
+            "y": 2
+          }
+        },
+        {
+          "resolution": 2,
+          "at": "2026-12-11T05:04:37.876Z",
+          "event": {
+            "type": "moved",
+            "tankId": "cef7134e",
+            "x": 8,
+            "y": 3
+          }
+        },
+        {
+          "resolution": 3,
+          "at": "2026-12-11T05:09:37.923Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 4,
+          "at": "2026-12-11T05:14:37.983Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 5,
+          "at": "2026-12-11T05:19:38.072Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 6,
+          "at": "2026-12-11T05:24:38.149Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 7,
+          "at": "2026-12-11T05:29:38.237Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 8,
+          "at": "2026-12-11T05:34:38.325Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 9,
+          "at": "2026-12-11T05:39:38.392Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 10,
+          "at": "2026-12-11T05:44:38.491Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 11,
+          "at": "2026-12-11T05:49:38.553Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 12,
+          "at": "2026-12-11T05:54:38.631Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 13,
+          "at": "2026-12-11T05:59:38.700Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 14,
+          "at": "2026-12-11T06:04:38.782Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 15,
+          "at": "2026-12-11T06:09:38.854Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "moved",
+            "tankId": "cef7134e",
+            "x": 7,
+            "y": 4
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "moved",
+            "tankId": "d714e499",
+            "x": 3,
+            "y": 6
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "moved",
+            "tankId": "cef7134e",
+            "x": 6,
+            "y": 5
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "moved",
+            "tankId": "d714e499",
+            "x": 4,
+            "y": 5
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "moved",
+            "tankId": "cef7134e",
+            "x": 5,
+            "y": 6
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "moved",
+            "tankId": "d714e499",
+            "x": 5,
+            "y": 4
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "moved",
+            "tankId": "cef7134e",
+            "x": 4,
+            "y": 7
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "rejected",
+            "action": {
+              "type": "shoot",
+              "tankId": "cef7134e",
+              "targetId": "d714e499"
+            },
+            "reason": "target out of range"
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "rejected",
+            "action": {
+              "type": "shoot",
+              "tankId": "cef7134e",
+              "targetId": "d714e499"
+            },
+            "reason": "target out of range"
+          }
+        },
+        {
+          "resolution": 16,
+          "at": "2026-12-11T06:14:38.915Z",
+          "event": {
+            "type": "rejected",
+            "action": {
+              "type": "shoot",
+              "tankId": "cef7134e",
+              "targetId": "d714e499"
+            },
+            "reason": "target out of range"
+          }
+        },
+        {
+          "resolution": 17,
+          "at": "2026-12-11T06:19:38.981Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 18,
+          "at": "2026-12-11T06:24:39.045Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 18,
+          "at": "2026-12-11T06:24:39.045Z",
+          "event": {
+            "type": "moved",
+            "tankId": "cef7134e",
+            "x": 5,
+            "y": 6
+          }
+        },
+        {
+          "resolution": 18,
+          "at": "2026-12-11T06:24:39.045Z",
+          "event": {
+            "type": "shot",
+            "tankId": "cef7134e",
+            "targetId": "d714e499",
+            "hpLeft": 2
+          }
+        },
+        {
+          "resolution": 18,
+          "at": "2026-12-11T06:24:39.045Z",
+          "event": {
+            "type": "shot",
+            "tankId": "cef7134e",
+            "targetId": "d714e499",
+            "hpLeft": 1
+          }
+        },
+        {
+          "resolution": 18,
+          "at": "2026-12-11T06:24:39.045Z",
+          "event": {
+            "type": "shot",
+            "tankId": "cef7134e",
+            "targetId": "d714e499",
+            "hpLeft": 0
+          }
+        },
+        {
+          "resolution": 18,
+          "at": "2026-12-11T06:24:39.045Z",
+          "event": {
+            "type": "died",
+            "tankId": "d714e499"
+          }
+        },
+        {
+          "resolution": 19,
+          "at": "2026-12-11T06:29:39.131Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 20,
+          "at": "2026-12-11T06:34:39.225Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 21,
+          "at": "2026-12-11T06:39:39.316Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 22,
+          "at": "2026-12-11T06:44:39.398Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 23,
+          "at": "2026-12-11T06:49:39.493Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 24,
+          "at": "2026-12-11T06:54:39.563Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 25,
+          "at": "2026-12-11T06:59:39.652Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 26,
+          "at": "2026-12-11T07:04:39.741Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 27,
+          "at": "2026-12-11T07:09:39.814Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 28,
+          "at": "2026-12-11T07:14:39.876Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 29,
+          "at": "2026-12-11T07:19:39.954Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 30,
+          "at": "2026-12-11T07:24:40.000Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 31,
+          "at": "2026-12-11T07:29:40.109Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 32,
+          "at": "2026-12-11T07:34:40.185Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 33,
+          "at": "2026-12-11T07:39:40.284Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        },
+        {
+          "resolution": 34,
+          "at": "2026-12-11T07:44:40.346Z",
+          "event": {
+            "type": "accrued",
+            "amount": 1
+          }
+        }
+      ],
+      "resolution": 34,
+      "nextActionId": 34,
+      "lastAccruedAt": 1796975064217,
+      "nextResolveAt": 1796975380346
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { dist } from "../../engine/engine";
-import type { GameState, GameEvent, Action } from "../../engine/types";
+import type { GameState, GameEvent, Action, Tank } from "../../engine/types";
 import "./App.css";
 
 type StateRes = { game: GameState; resolution: number; nextResolveAt: number };
@@ -12,12 +12,49 @@ type RecapRes = {
   names: Record<string, string>;
 };
 type Mode = "move" | "shoot" | "gift";
+type View =
+  | "landing"
+  | "login"
+  | "lobby-dashboard"
+  | "lobby-browser"
+  | "lobby-room"
+  | "game"
+  | "spectator";
 
 const COLORS = ["#4f8cff", "#ff5d73", "#3ecf8e", "#f5b83d", "#b779ff", "#ff8a4c"];
 
-async function api<T>(path: string, token?: string, body?: unknown): Promise<T> {
+const RULES_TEXT = `Tank Turn Tactics – How to Play
+
+Objective
+Destroy enemy tanks or be the last tank standing. Each tank starts with 3 HP and 3 AP.
+
+Turns
+The game resolves in rounds (tick-based). On each resolution, every player's queued actions are executed in priority order: Player 1's first action, then Player 2's first action, etc., then Player 1's second action, and so on.
+
+Actions
+• Move: Move your tank one tile (diagonals count as 1). Costs 1 AP.
+• Shoot: Fire at a tank within range (2 tiles). Costs 1 AP. Reduces target's HP by 1.
+• Gift: Transfer AP to another tank within range. Costs the gifted amount of AP.
+
+AP
+You gain AP each resolution. Unspent AP carries over. You cannot queue more actions than your projected AP allows.
+
+Tanks
+Tanks are identified by name and priority number. When you join with a name that already exists, you take control of that tank instead of creating a duplicate.
+
+Lobbies
+• Create a lobby to set match settings (resolution interval, starting HP, AP per resolution, etc.) and choose public or private.
+• Public lobbies appear in the lobby browser; private lobbies require a code to join.
+• The lobby owner can start the match when 4 or more players are present.
+• Started public lobbies can be spectated but not joined.
+
+Good luck, commander.`;
+
+// NOTE: the method defaults to GET when no body is sent, so POST-only endpoints
+// that take no body (join / start) must pass "POST" explicitly as the 4th arg.
+async function api<T>(path: string, token?: string, body?: unknown, method: "GET" | "POST" | "DELETE" = body ? "POST" : "GET"): Promise<T> {
   const res = await fetch(path, {
-    method: body ? "POST" : "GET",
+    method,
     headers: {
       ...(body ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -38,11 +75,26 @@ function countdown(ms: number) {
 }
 
 export default function App() {
-  const [token, setToken] = useState(() => localStorage.getItem("ttt-token") ?? "");
-  const [seen, setSeen] = useState(() => Number(localStorage.getItem("ttt-seen") ?? 0));
-  const [nameInput, setNameInput] = useState("");
-  const [joinError, setJoinError] = useState("");
+  const [userToken, setUserToken] = useState(() => localStorage.getItem("ttt-user-token") ?? "");
+  const [view, setView] = useState<View>(() => (userToken ? "lobby-dashboard" : "landing"));
+  const [showRules, setShowRules] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [regUsername, setRegUsername] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+
+  const [lobbies, setLobbies] = useState<Array<{id:string; name:string; code:string; playerCount:number; isPublic:boolean}>>([]);
+  const [lobbyError, setLobbyError] = useState("");
+  const [createLobbyName, setCreateLobbyName] = useState("");
+  const [createLobbyPublic, setCreateLobbyPublic] = useState(true);
+  const [joinCode, setJoinCode] = useState("");
+  const [lobbyId, setLobbyId] = useState("");
+  const [lobby, setLobby] = useState<any>(null);
+  const [lobbyRefreshError, setLobbyRefreshError] = useState("");
+  const [gameId, setGameId] = useState("");
   const [state, setState] = useState<StateRes | null>(null);
+  const [seen, setSeen] = useState(() => Number(localStorage.getItem("ttt-seen") ?? 0));
   const [myId, setMyId] = useState("");
   const [queue, setQueue] = useState<QueuedAction[]>([]);
   const [recap, setRecap] = useState<RecapRes | null>(null);
@@ -52,46 +104,179 @@ export default function App() {
   const [now, setNow] = useState(Date.now());
 
   const logout = useCallback(() => {
-    localStorage.removeItem("ttt-token");
-    setToken(""); setMyId(""); setQueue([]); setRecap(null);
+    localStorage.removeItem("ttt-user-token");
+    localStorage.removeItem("ttt-seen");
+    setUserToken(""); setView("landing"); setLobbyId(""); setGameId("");
+    setLobby(null); setState(null); setQueue([]); setRecap(null); setMyId("");
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refreshLobbies = useCallback(async () => {
+    if (!userToken) return;
     try {
-      setState(await api<StateRes>("/api/state"));
-      if (!token) return;
-      const me = await api<{ tankId: string; queue: QueuedAction[] }>("/api/me", token);
+      const data = await api<{lobbies: any[]}>("/api/lobbies", userToken);
+      setLobbies(data.lobbies);
+    } catch (e) {
+      setLobbyError((e as Error).message);
+    }
+  }, [userToken]);
+
+  // `id` lets callers load a game immediately after the id is known, instead of
+  // waiting for the next poll tick.
+  const refreshGame = useCallback(async (id: string = gameId) => {
+    if (!id) return;
+    try {
+      const s = await api<StateRes>(`/api/state?gameId=${encodeURIComponent(id)}`);
+      setState(s);
+      if (!userToken) return;
+      const me = await api<{tankId: string; queue: QueuedAction[]}>(`/api/me?gameId=${encodeURIComponent(id)}`, userToken);
       setMyId(me.tankId);
       setQueue(me.queue);
-      setRecap(await api<RecapRes>(`/api/recap?since=${seen}`, token));
+      setRecap(await api<RecapRes>(`/api/recap?gameId=${encodeURIComponent(id)}&since=${seen}`, userToken));
     } catch (e) {
       const msg = (e as Error).message;
-      if (msg === "unknown player") logout(); else setHint(msg);
+      if (msg === "not authenticated") logout(); else setHint(msg);
     }
-  }, [token, seen, logout]);
+  }, [gameId, userToken, seen, logout]);
+
+  const refreshLobby = useCallback(async () => {
+    if (!lobbyId || !userToken) return;
+    try {
+      const data = await api<{lobby: any}>(`/api/lobbies/${lobbyId}`, userToken);
+      setLobby(data.lobby);
+      setLobbyRefreshError("");
+      if (data.lobby.status === "started" && data.lobby.gameId && !gameId) {
+        setGameId(data.lobby.gameId);
+        setView("game");
+        refreshGame(data.lobby.gameId);
+      }
+    } catch (e) {
+      setLobbyRefreshError((e as Error).message);
+    }
+  }, [lobbyId, userToken, gameId, refreshGame]);
 
   useEffect(() => {
-    refresh();
-    const id = setInterval(refresh, 10_000);
+    if (!userToken) return;
+    const id = setInterval(() => {
+      if (view === "lobby-dashboard") refreshLobbies();
+      if (view === "lobby-room") refreshLobby();
+      if (view === "game" || view === "spectator") refreshGame();
+    }, 10_000);
     return () => clearInterval(id);
-  }, [refresh]);
+  }, [userToken, view, refreshLobbies, refreshLobby, refreshGame]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  async function join() {
+  async function handleRegister() {
     try {
-      const { token } = await api<{ token: string }>("/api/join", undefined, { name: nameInput });
-      const s = await api<StateRes>("/api/state");
-      localStorage.setItem("ttt-token", token);
-      localStorage.setItem("ttt-seen", String(s.resolution));
-      setSeen(s.resolution);
-      setToken(token);
-      setJoinError("");
+      const { token, username } = await api<{token: string; username: string}>("/api/register", undefined, { username: loginUsername, password: loginPassword });
+      localStorage.setItem("ttt-user-token", token);
+      localStorage.setItem("ttt-username", username);
+      setUserToken(token);
+      setView("lobby-dashboard");
+      setAuthError("");
+      refreshLobbies();
     } catch (e) {
-      setJoinError((e as Error).message);
+      setAuthError((e as Error).message);
+    }
+  }
+
+  async function handleLogin() {
+    try {
+      const { token, username } = await api<{token: string; username: string}>("/api/login", undefined, { username: loginUsername, password: loginPassword });
+      localStorage.setItem("ttt-user-token", token);
+      localStorage.setItem("ttt-username", username);
+      setUserToken(token);
+      setView("lobby-dashboard");
+      setAuthError("");
+      refreshLobbies();
+    } catch (e) {
+      setAuthError((e as Error).message);
+    }
+  }
+
+  async function handleCreateLobby() {
+    try {
+      const data = await api<{lobby: any}>("/api/lobbies", userToken, {
+        name: createLobbyName || undefined,
+        isPublic: createLobbyPublic,
+        settings: {
+          resolveIntervalMs: 5 * 60 * 1000,
+          startingHP: 3,
+          apPerResolution: 1,
+          range: 2,
+          boardWidth: 12,
+          boardHeight: 12,
+        },
+      });
+      setLobbyId(data.lobby.id);
+      setLobby(data.lobby);
+      setView("lobby-room");
+    } catch (e) {
+      setLobbyError((e as Error).message);
+    }
+  }
+
+  async function handleJoinLobby(id: string) {
+    try {
+      const data = await api<{lobby: any}>(`/api/lobbies/${id}/join`, userToken, undefined, "POST");
+      setLobbyId(id);
+      setLobby(data.lobby);
+      setLobbyError("");
+      setView("lobby-room");
+    } catch (e) {
+      setLobbyError((e as Error).message);
+    }
+  }
+
+  async function handleJoinPrivateLobby() {
+    try {
+      const data = await api<{lobby: any}>("/api/lobbies/join-by-code", userToken, { code: joinCode.trim() });
+      setLobbyId(data.lobby.id);
+      setLobby(data.lobby);
+      setView("lobby-room");
+    } catch (e) {
+      setLobbyError((e as Error).message);
+    }
+  }
+
+  async function handleStartMatch() {
+    if (!lobbyId) return;
+    try {
+      setLobbyError("");
+      const data = await api<{gameId: string; lobby: any}>(`/api/lobbies/${lobbyId}/start`, userToken, undefined, "POST");
+      setGameId(data.gameId);
+      setLobby(data.lobby);
+      setView("game");
+      refreshGame(data.gameId);
+    } catch (e) {
+      setLobbyError((e as Error).message);
+    }
+  }
+
+  async function queueAction(body: object, message: string) {
+    if (!gameId || !userToken) return;
+    try {
+      await api("/api/actions", userToken, { gameId, ...body });
+      setHint(message);
+      refreshGame();
+    } catch (e) {
+      setHint((e as Error).message);
+    }
+  }
+
+  async function removeQueueAction(id: number) {
+    if (!gameId || !userToken) return;
+    try {
+      await fetch(`/api/actions/${id}?gameId=${encodeURIComponent(gameId)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${userToken}` },
+      });
+      refreshGame();
+    } catch (e) {
+      setHint((e as Error).message);
     }
   }
 
@@ -101,32 +286,15 @@ export default function App() {
     setSeen(state.resolution);
   }
 
-  // ---------- join screen ----------
-  if (!token) {
-    return (
-      <div className="app join">
-        <h1>Tank Turn Tactics</h1>
-        <input placeholder="Your name" value={nameInput}
-               onChange={e => setNameInput(e.target.value)}
-               onKeyDown={e => e.key === "Enter" && join()} />
-        <button onClick={join}>Join the game</button>
-        {joinError && <p className="error">{joinError}</p>}
-      </div>
-    );
-  }
-
   const mine = state?.game.tanks[myId];
-  if (!state || !mine) return <div className="app"><p>Loading…</p></div>;
-
-  const tanks = Object.values(state.game.tanks);
+  const tanks = state ? Object.values(state.game.tanks) : [];
   const names = Object.fromEntries(tanks.map(t => [t.id, t.name]));
   const n = (id: string) => names[id] ?? recap?.names[id] ?? id;
-  const colorOf = (id: string) => COLORS[Object.keys(state.game.tanks).indexOf(id) % COLORS.length];
+  const colorOf = (id: string) => COLORS[Object.keys(state?.game.tanks ?? {}).indexOf(id) % COLORS.length];
 
-  // Where my tank will be, and how much AP I'll have, if everything queued goes through
-  let px = mine.x, py = mine.y;
-  const ghosts = new Map<string, number>();    // tile -> order of the queued move
-  const targeted = new Set<string>();          // tank ids I've queued a shot/gift at
+  let px = mine?.x ?? 0, py = mine?.y ?? 0;
+  const ghosts = new Map<string, number>();
+  const targeted = new Set<string>();
   let step = 0;
   for (const q of queue) {
     if (q.action.type === "move") {
@@ -136,19 +304,10 @@ export default function App() {
       targeted.add(q.action.targetId);
     }
   }
-  const projectedAp = mine.ap - queue.reduce((sum, q) => sum + cost(q.action), 0);
-
-  async function queueAction(body: object, message: string) {
-    try {
-      await api("/api/actions", token, body);
-      setHint(message);
-      refresh();
-    } catch (e) {
-      setHint((e as Error).message);
-    }
-  }
+  const projectedAp = mine ? mine.ap - queue.reduce((sum, q) => sum + cost(q.action), 0) : 0;
 
   function handleTileClick(x: number, y: number) {
+    if (!mine) return;
     const tankHere = tanks.find(t => t.hp > 0 && t.x === x && t.y === y);
 
     if (mode === "move") {
@@ -161,7 +320,6 @@ export default function App() {
       return queueAction({ type: "move", dx, dy }, `Queued: move to (${x}, ${y}). It happens at the next resolution.`);
     }
 
-    // shoot / gift need a target tank
     if (!tankHere || tankHere.id === myId) return setHint("Click another tank to target it.");
     if (dist({ x: px, y: py }, tankHere) > mine!.range)
       return setHint(`${tankHere.name} looks out of range from where you'll be.`);
@@ -174,71 +332,217 @@ export default function App() {
     queueAction({ type: "gift", targetId: tankHere.id, amount }, `Queued: gift ${amount} AP to ${tankHere.name}.`);
   }
 
-  const tiles = [];
-  for (let y = 0; y < state.game.height; y++) {
-    for (let x = 0; x < state.game.width; x++) {
-      const tank = tanks.find(t => t.hp > 0 && t.x === x && t.y === y);
-      const inRange = dist({ x: px, y: py }, { x, y }) <= mine.range && !(x === px && y === py);
-      const ghost = ghosts.get(`${x},${y}`);
-      tiles.push(
-        <div key={`${x},${y}`}
-             className={"tile" + (inRange ? " in-range" : "")}
-             onClick={() => handleTileClick(x, y)}>
-          {ghost && <div className="ghost">{ghost}</div>}
-          {tank && (
-            <div className={"tank" + (tank.id === myId ? " mine" : "") + (targeted.has(tank.id) ? " targeted" : "")}
-                 style={{ background: colorOf(tank.id) }}>
-              <span className="label">{tank.name[0]}</span>
-              <span className="pips">{Array.from({ length: tank.hp }, (_, i) => <i key={i} />)}</span>
-            </div>
-          )}
+  // ---------- views ----------
+
+  // Landing
+  if (view === "landing") {
+    return (
+      <div className="app landing">
+        <div className="landing-card">
+          <img src="/logo_banner.jpg" alt="Tank Turn Tactics" className="logo" />
+          <h1>Tank Turn Tactics</h1>
+          <button className="btn" onClick={() => setView("login")}>Play</button>
+          <button className="btn link" onClick={() => setShowRules(true)}>How to Play</button>
         </div>
-      );
-    }
+        {showRules && (
+          <div className="modal" onClick={() => setShowRules(false)}>
+            <div className="modal-card" onClick={e => e.stopPropagation()}>
+              <h2>How to Play</h2>
+              <div className="rules-text">{RULES_TEXT.split("\n").map((line, i) => <p key={i}>{line}</p>)}</div>
+              <button className="btn" onClick={() => setShowRules(false)}>Close</button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
   }
 
-  return (
-    <div className="app">
-      <div className="board" style={{ "--cols": state.game.width } as CSSProperties}>{tiles}</div>
-
-      <aside className="hud">
-        <h2>{mine.name}{mine.hp <= 0 && " (destroyed)"}</h2>
-        <p>HP {mine.hp} · AP {mine.ap} · Range {mine.range}</p>
-        <p className="muted">After your queue: AP {projectedAp}</p>
-        <p className="timer">Next resolution in {countdown(state.nextResolveAt - now)}</p>
-
-        <div className="modes">
-          {(["move", "shoot", "gift"] as Mode[]).map(m => (
-            <button key={m} className={mode === m ? "active" : ""} onClick={() => setMode(m)}>{m}</button>
-          ))}
+  // Login / Register
+  if (view === "login") {
+    return (
+      <div className="app login">
+        <div className="auth-card">
+          <h1>Welcome Back</h1>
+          <input placeholder="Username" value={loginUsername} onChange={e => setLoginUsername(e.target.value)} />
+          <input type="password" placeholder="Password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} />
+          {authError && <p className="error">{authError}</p>}
+          <button className="btn" onClick={handleLogin}>Log In</button>
+          <button className="btn link" onClick={handleRegister}>Register</button>
+          <button className="btn link" onClick={() => setView("landing")}>Back</button>
         </div>
-        {mode === "gift" && (
-          <label className="amount">AP to gift
-            <input type="number" min={1} value={amount} onChange={e => setAmount(Number(e.target.value))} />
-          </label>
-        )}
-        <p className="hint">{hint}</p>
+      </div>
+    );
+  }
 
-        <h3>Your queue ({queue.length})</h3>
-        {queue.length === 0 ? <p className="muted">Nothing queued.</p> : (
-          <ol>{queue.map(q => <li key={q.id}>{describeAction(q.action, n)}</li>)}</ol>
-        )}
+  // Lobby Dashboard
+  if (view === "lobby-dashboard") {
+    return (
+      <div className="app">
+        <div className="dashboard">
+          <h1>Lobbies</h1>
+          <button className="btn" onClick={() => setView("lobby-browser")}>Join Lobby</button>
+          <div className="create-card">
+            <h2>Create Lobby</h2>
+            <input placeholder="Lobby name" value={createLobbyName} onChange={e => setCreateLobbyName(e.target.value)} />
+            <label>
+              <input type="checkbox" checked={createLobbyPublic} onChange={e => setCreateLobbyPublic(e.target.checked)} /> Public
+            </label>
+            {lobbyError && <p className="error">{lobbyError}</p>}
+            <button className="btn" onClick={handleCreateLobby}>Create</button>
+          </div>
+          <button className="btn link" onClick={logout}>Log Out</button>
+        </div>
+      </div>
+    );
+  }
+  // Lobby Browser
+  if (view === "lobby-browser") {
+    return (
+      <div className="app">
+        <div className="dashboard">
+          <h1>Join Lobby</h1>
+          <p className="muted">Public lobbies</p>
+          {lobbies.length === 0 ? <p className="muted">No open public lobbies.</p> : (
+            <div className="lobby-list">
+              {lobbies.map(l => (
+                <div key={l.id} className="lobby-row">
+                  <span>{l.name}</span>
+                  <span>({l.playerCount} players)</span>
+                  <button className="btn" onClick={() => handleJoinLobby(l.id)}>Join</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="create-card">
+            <h2>Join Private Lobby</h2>
+            <input placeholder="Lobby code" value={joinCode} onChange={e => setJoinCode(e.target.value)} />
+            {lobbyError && <p className="error">{lobbyError}</p>}
+            <button className="btn" onClick={handleJoinPrivateLobby}>Join by Code</button>
+          </div>
+          <button className="btn link" onClick={() => setView("lobby-dashboard")}>Back</button>
+        </div>
+      </div>
+    );
+  }
+  // Lobby Room
+  if (view === "lobby-room" && lobby) {
+    const username = localStorage.getItem("ttt-username") || "";
+    const isOwner = lobby.ownerId === username;
+    const canStart = isOwner && lobby.players.length >= 4 && lobby.status === "open";
+    return (
+      <div className="app">
+        <div className="dashboard">
+          <h1>Lobby: {lobby.name}</h1>
+          <p>Code: <strong>{lobby.code}</strong></p>
+          <p>Type: {lobby.isPublic ? "Public" : "Private"}</p>
+          <p>Status: {lobby.status}</p>
+          <h3>Players ({lobby.players.length})</h3>
+          <ul className="player-list">
+            {lobby.players.map((p: any) => (
+              <li key={p.username}>{p.username}{p.username === lobby.ownerId ? " (owner)" : ""}</li>
+            ))}
+          </ul>
+          {lobby.status === "open" && (
+            <div>
+              {canStart ? (
+                <button className="btn" onClick={handleStartMatch} disabled={lobby.players.length < 4}>
+                  Start Match ({lobby.players.length}/4)
+                </button>
+              ) : (
+                <p className="muted">Wait for 4+ players to start (owner only).</p>
+              )}
+            </div>
+          )}
+          {(lobbyError || lobbyRefreshError) && (
+            <p className="error">{lobbyError || lobbyRefreshError}</p>
+          )}
+          <button className="btn link" onClick={() => { setView("lobby-dashboard"); setLobbyId(""); setLobby(null); }}>Leave Lobby</button>
+          <button className="btn link" onClick={logout}>Log Out</button>
+        </div>
+      </div>
+    );
+  }
 
-        <h3>While you were away</h3>
-        {recap && recap.events.length > 0 ? (
-          <>
-            <ul className="recap">
-              {recap.events.map((l, i) => <li key={i}>{describeEvent(l.event, n)}</li>)}
-            </ul>
-            <button onClick={markRead}>Mark as read</button>
-          </>
-        ) : <p className="muted">Nothing new.</p>}
+  // Game / Spectator
+  if ((view === "game" || view === "spectator") && state) {
+    const isSpectator = view === "spectator" || !userToken || !myId;
+    const tiles = [];
+    for (let y = 0; y < state.game.height; y++) {
+      for (let x = 0; x < state.game.width; x++) {
+        const tank = tanks.find(t => t.hp > 0 && t.x === x && t.y === y);
+        const inRange = mine && dist({ x: px, y: py }, { x, y }) <= mine.range && !(x === px && y === py);
+        const ghost = ghosts.get(`${x},${y}`);
+        tiles.push(
+          <div key={`${x},${y}`} className={"tile" + (inRange ? " in-range" : "")} onClick={() => isSpectator ? undefined : handleTileClick(x, y)}>
+            {ghost && <div className="ghost">{ghost}</div>}
+            {tank && (
+              <div className={"tank" + (tank.id === myId ? " mine" : "") + (targeted.has(tank.id) ? " targeted" : "")} style={{ background: colorOf(tank.id) }}>
+                <span className="label">{tank.name[0]}</span>
+                <span className="pips">{Array.from({ length: tank.hp }, (_, i) => <i key={i} />)}</span>
+              </div>
+            )}
+          </div>
+        );
+      }
+    }
 
-        <button className="link" onClick={logout}>Leave game on this browser</button>
-      </aside>
-    </div>
-  );
+    return (
+      <div className="app">
+        <div className="board" style={{ "--cols": state.game.width } as CSSProperties}>{tiles}</div>
+        <aside className="hud">
+          <h2>{mine?.name ?? "Spectator"} {mine ? `#${mine.playerNumber}` : ""}{mine?.hp <= 0 && " (destroyed)"}</h2>
+          {!isSpectator && (
+            <>
+              <p>HP {mine.hp} · AP {mine.ap} · Range {mine.range}</p>
+              <p className="muted">After your queue: AP {projectedAp}</p>
+              <p className="timer">Next resolution in {countdown(state.nextResolveAt - now)}</p>
+              <div className="modes">
+                {(["move", "shoot", "gift"] as Mode[]).map(m => (
+                  <button key={m} className={mode === m ? "active" : ""} onClick={() => setMode(m)}>{m}</button>
+                ))}
+              </div>
+              {mode === "gift" && (
+                <label className="amount">AP to gift
+                  <input type="number" min={1} value={amount} onChange={e => setAmount(Number(e.target.value))} />
+                </label>
+              )}
+              <p className="hint">{hint}</p>
+              <h3>Your queue ({queue.length})</h3>
+              {queue.length === 0 ? <p className="muted">Nothing queued.</p> : (
+                <ol>{queue.map(q => {
+                  const isLatest = q.id === queue[queue.length - 1]?.id;
+                  return (
+                    <li key={q.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      {describeAction(q.action, n)}
+                      {isLatest && (
+                        <button className="link" onClick={() => removeQueueAction(q.id)}>Undo</button>
+                      )}
+                    </li>
+                  );
+                })}</ol>
+              )}
+              <h3>While you were away</h3>
+              {recap && recap.events.length > 0 ? (
+                <>
+                  <ul className="recap">{recap.events.map((l, i) => <li key={i}>{describeEvent(l.event, n)}</li>)}</ul>
+                  <button onClick={markRead}>Mark as read</button>
+                </>
+              ) : <p className="muted">Nothing new.</p>}
+              <button className="link" onClick={() => setView("lobby-room")}>Return to Lobby</button>
+              <button className="link" onClick={logout}>Log Out</button>
+            </>)
+          }
+          {isSpectator && userToken && (
+            <button className="link" onClick={() => setView("lobby-room")}>Return to Lobby</button>
+          )}
+        </aside>
+      </div>
+    );
+  }
+
+  return <div className="app"><p>Loading…</p></div>;
 }
+
 
 function describeAction(a: Action, n: (id: string) => string): string {
   switch (a.type) {

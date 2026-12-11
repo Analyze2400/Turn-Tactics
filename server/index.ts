@@ -1,32 +1,424 @@
 import express from "express";
 import crypto from "node:crypto";
 import { applyAction, accrueAP } from "../engine/engine";
-import type { Action, GameEvent } from "../engine/types";
-import { load, save } from "./store";
-import type { DB } from "./store";
+import type { Action, GameEvent, GameState } from "../engine/types";
+import { load, save, type DB, type Lobby, type LobbySettings, type LobbyStatus, type GameSession, type User, hashPassword, verifyPassword } from "./store";
 
 const db: DB = load();
 const app = express();
 app.use(express.json());
 
-// Defaults: 1 AP per day, resolve daily at 08:00 UTC.
-// The env vars let you speed it up for testing.
-const AP_INTERVAL_MS = Number(process.env.AP_EVERY_MS) || 24 * 60 * 60 * 1000;
-const RESOLVE_HOUR_UTC = 8;
+// ---------- helpers ----------
 
-function nextResolveTime(from: number): number {
-  const override = Number(process.env.RESOLVE_EVERY_MS);
-  if (override > 0) return from + override;
-  const d = new Date(from);
-  d.setUTCHours(RESOLVE_HOUR_UTC, 0, 0, 0);
-  if (d.getTime() <= from) d.setUTCDate(d.getUTCDate() + 1);
-  return d.getTime();
+function generateLobbyCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
 }
 
-if (!db.nextResolveAt) { db.nextResolveAt = nextResolveTime(Date.now()); save(db); }
+function defaultSettings(): LobbySettings {
+  return {
+    resolveIntervalMs: 5 * 60 * 1000, // 5 minutes
+    startingHP: 3,
+    apPerResolution: 1,
+    range: 2,
+    boardWidth: 12,
+    boardHeight: 12,
+  };
+}
+
+function emptyGameState(settings: LobbySettings): GameState {
+  return { width: settings.boardWidth, height: settings.boardHeight, tanks: {} };
+}
+
+function placeTanksRandomly(state: GameState, playerOrder: string[]): GameState {
+  let tanks = { ...state.tanks };
+  let playerNumber = 1;
+  for (const username of playerOrder) {
+    let x = 0, y = 0;
+    do {
+      x = Math.floor(Math.random() * state.width);
+      y = Math.floor(Math.random() * state.height);
+    } while (Object.values(tanks).some(t => t.x === x && t.y === y));
+    const tankId = crypto.randomUUID().slice(0, 8);
+    tanks[tankId] = { id: tankId, name: username, x, y, hp: 3, ap: 3, range: 2, playerNumber };
+    playerNumber++;
+  }
+  return { ...state, tanks };
+}
+
+function findLobbyByCode(code: string): Lobby | undefined {
+  return Object.values(db.lobbies).find(l => l.code === code);
+}
+
+function findGameForPlayer(username: string): { lobbyId: string; gameId: string; session: GameSession } | undefined {
+  for (const [lobbyId, lobby] of Object.entries(db.lobbies)) {
+    if (lobby.status !== "started" || !lobby.gameId) continue;
+    const player = lobby.players.find(p => p.username === username);
+    if (!player || !player.tankId) continue;
+    const session = db.games[lobby.gameId];
+    if (session) return { lobbyId, gameId: lobby.gameId, session };
+  }
+  return undefined;
+}
+
+function resolveGame(gameId: string, now = Date.now()) {
+  const session = db.games[gameId];
+  if (!session) return;
+
+  const lobby = Object.values(db.lobbies).find(l => l.gameId === gameId);
+  if (!lobby || lobby.status === "finished") return;
+
+  session.resolution += 1;
+  const at = new Date(now).toISOString();
+  const record = (events: GameEvent[]) => {
+    for (const event of events) session.log.push({ resolution: session.resolution, at, event });
+  };
+
+  // 1. Pay out AP
+  const ticks = Math.floor((now - session.lastAccruedAt) / lobby.settings.resolveIntervalMs);
+  if (ticks > 0) {
+    const r = accrueAP(session.game, ticks * lobby.settings.apPerResolution);
+    session.game = r.state;
+    record(r.events);
+    session.lastAccruedAt += ticks * lobby.settings.resolveIntervalMs;
+  }
+
+  // 2. Run queued actions in priority queue order (round-robin by playerNumber)
+  const byPlayer = new Map<number, typeof session.queue[number][]>();
+  for (const q of session.queue) {
+    const tank = session.game.tanks[q.action.tankId];
+    const pn = tank?.playerNumber ?? 9999;
+    if (!byPlayer.has(pn)) byPlayer.set(pn, []);
+    byPlayer.get(pn)!.push(q);
+  }
+  for (const [, arr] of byPlayer) {
+    arr.sort((a, b) => a.id - b.id);
+  }
+  const maxSeq = Math.max(0, ...Array.from(byPlayer.values()).map(arr => arr.length));
+  const ordered: typeof session.queue[number][] = [];
+  for (let seq = 0; seq < maxSeq; seq++) {
+    for (const pn of Array.from(byPlayer.keys()).sort((a, b) => a - b)) {
+      const arr = byPlayer.get(pn)!;
+      if (seq < arr.length) ordered.push(arr[seq]);
+    }
+  }
+  for (const q of ordered) {
+    const { state, events } = applyAction(session.game, q.action);
+    session.game = state;
+    record(events);
+  }
+  session.queue = [];
+
+  session.nextResolveAt = now + lobby.settings.resolveIntervalMs;
+  save(db);
+}
+
+// ---------- auth middleware ----------
+
+function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const token = (req.headers.authorization ?? "").replace("Bearer ", "");
+  const username = db.sessions[token];
+  if (!username) { res.status(401).json({ error: "not authenticated" }); return; }
+  res.locals.username = username;
+  next();
+}
+
+// ---------- auth routes ----------
+
+app.post("/api/register", (req, res) => {
+  const { username, password } = req.body ?? {};
+  if (typeof username !== "string" || !username.trim()) { res.status(400).json({ error: "username required" }); return; }
+  if (typeof password !== "string" || password.length < 4) { res.status(400).json({ error: "password must be at least 4 characters" }); return; }
+  const name = username.trim();
+  if (db.users[name]) { res.status(409).json({ error: "username already taken" }); return; }
+  db.users[name] = { username: name, passwordHash: hashPassword(password), createdAt: Date.now() };
+  save(db);
+  const token = crypto.randomUUID();
+  db.sessions[token] = name;
+  save(db);
+  res.json({ token, username: name });
+});
+
+app.post("/api/login", (req, res) => {
+  const { username, password } = req.body ?? {};
+  if (typeof username !== "string" || typeof password !== "string") { res.status(400).json({ error: "username and password required" }); return; }
+  const user = db.users[username];
+  if (!user || !verifyPassword(password, user.passwordHash)) { res.status(401).json({ error: "invalid username or password" }); return; }
+  const token = crypto.randomUUID();
+  db.sessions[token] = username;
+  save(db);
+  res.json({ token, username });
+});
+
+app.post("/api/logout", requireAuth, (req, res) => {
+  const token = (req.headers.authorization ?? "").replace("Bearer ", "");
+  delete db.sessions[token];
+  save(db);
+  res.json({ ok: true });
+});
+
+// ---------- lobby routes ----------
+
+// List public open lobbies
+app.get("/api/lobbies", (_req, res) => {
+  const list = Object.values(db.lobbies)
+    .filter(l => l.isPublic && l.status === "open")
+    .map(l => ({
+      id: l.id,
+      name: l.name,
+      code: l.code,
+      playerCount: l.players.length,
+      isPublic: l.isPublic,
+    }));
+  res.json({ lobbies: list });
+});
+
+// Create a lobby
+app.post("/api/lobbies", requireAuth, (req, res) => {
+  const ownerId = res.locals.username as string;
+  const { name, isPublic, settings } = req.body ?? {};
+  const lobbyId = crypto.randomUUID();
+  let code = generateLobbyCode();
+  while (findLobbyByCode(code)) code = generateLobbyCode();
+  const lobby: Lobby = {
+    id: lobbyId,
+    code,
+    ownerId,
+    name: typeof name === "string" && name.trim() ? name.trim() : "Untitled Lobby",
+    isPublic: isPublic === true || isPublic === false ? Boolean(isPublic) : true,
+    settings: { ...defaultSettings(), ...(settings ?? {}) },
+    status: "open",
+    players: [{ username: ownerId, joinedAt: Date.now() }],
+    createdAt: Date.now(),
+  };
+  db.lobbies[lobbyId] = lobby;
+  save(db);
+  res.json({ lobby });
+});
+
+// Get lobby details
+app.get("/api/lobbies/:id", requireAuth, (req, res) => {
+  const lobby = db.lobbies[req.params.id];
+  if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
+  const username = res.locals.username as string;
+  const isMember = lobby.players.some(p => p.username === username);
+  if (!lobby.isPublic && !isMember && lobby.ownerId !== username) {
+    res.status(403).json({ error: "private lobby" }); return;
+  }
+  res.json({ lobby });
+});
+
+// Join a lobby
+app.post("/api/lobbies/:id/join", requireAuth, (req, res) => {
+  const lobby = db.lobbies[req.params.id];
+  if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
+  if (lobby.status !== "open") { res.status(409).json({ error: "lobby is not open" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.players.some(p => p.username === username)) { res.json({ lobby }); return; }
+  if (!lobby.isPublic) {
+    const { code } = req.body ?? {};
+    if (!code || code !== lobby.code) { res.status(403).json({ error: "invalid lobby code" }); return; }
+  }
+  lobby.players.push({ username, joinedAt: Date.now() });
+  save(db);
+  res.json({ lobby });
+});
+
+// Join a private lobby by code
+app.post("/api/lobbies/join-by-code", requireAuth, (req, res) => {
+  const { code } = req.body ?? {};
+  if (typeof code !== "string") { res.status(400).json({ error: "code required" }); return; }
+  const lobby = findLobbyByCode(code);
+  if (!lobby) { res.status(404).json({ error: "lobby code not found" }); return; }
+  if (lobby.status !== "open") { res.status(409).json({ error: "lobby is not open" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.players.some(p => p.username === username)) { res.json({ lobby }); return; }
+  lobby.players.push({ username, joinedAt: Date.now() });
+  save(db);
+  res.json({ lobby });
+});
+
+// Start a match (owner only, 4+ players)
+app.post("/api/lobbies/:id/start", requireAuth, (req, res) => {
+  const lobby = db.lobbies[req.params.id];
+  if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.ownerId !== username) { res.status(403).json({ error: "only the owner can start" }); return; }
+  if (lobby.players.length < 4) { res.status(409).json({ error: "need at least 4 players to start" }); return; }
+  if (lobby.status !== "open") { res.status(409).json({ error: "match already started" }); return; }
+
+  const gameState = placeTanksRandomly(emptyGameState(lobby.settings), lobby.players.map(p => p.username));
+  const gameId = crypto.randomUUID();
+  const now = Date.now();
+  const session: GameSession = {
+    game: gameState,
+    queue: [],
+    log: [],
+    resolution: 0,
+    nextActionId: 1,
+    lastAccruedAt: now,
+    nextResolveAt: now + lobby.settings.resolveIntervalMs,
+  };
+  db.games[gameId] = session;
+
+  for (let i = 0; i < lobby.players.length; i++) {
+    const tank = Object.values(gameState.tanks).find(t => t.name === lobby.players[i].username);
+    if (tank) {
+      lobby.players[i].tankId = tank.id;
+      const token = crypto.randomUUID();
+      db.players[token] = tank.id;
+      (lobby.players[i] as any).actionToken = token;
+    }
+  }
+
+  lobby.status = "started";
+  lobby.startedAt = now;
+  lobby.gameId = gameId;
+  save(db);
+  res.json({ gameId, lobby });
+});
+
+// ---------- game routes ----------
+
+// Public: board state for a specific game (also usable by spectators)
+app.get("/api/state", (req, res) => {
+  const { gameId } = req.query as { gameId?: string };
+  if (!gameId) { res.status(400).json({ error: "gameId required" }); return; }
+  const session = db.games[gameId];
+  if (!session) { res.status(404).json({ error: "game not found" }); return; }
+  res.json({ game: session.game, resolution: session.resolution, nextResolveAt: session.nextResolveAt });
+});
+
+// Private: who am I, and what have I queued? (scoped to a game)
+app.get("/api/me", requireAuth, (req, res) => {
+  const { gameId } = req.query as { gameId?: string };
+  const username = res.locals.username as string;
+  const found = gameId ? db.games[gameId] : findGameForPlayer(username)?.session;
+  if (!found) { res.json({ tankId: "", queue: [] }); return; }
+  const tank = Object.values(found.game.tanks).find(t => t.name === username);
+  res.json({ tankId: tank?.id ?? "", queue: found.queue.filter(q => q.action.tankId === tank?.id) });
+});
+
+// Private: queue an action for the next resolution (scoped to a game)
+app.post("/api/actions", requireAuth, (req, res) => {
+  const { gameId, ...body } = req.body ?? {};
+  const lobby = Object.values(db.lobbies).find(l => l.gameId === gameId);
+  if (lobby && lobby.status !== "started") { res.status(409).json({ error: "match is not active" }); return; }
+  const session = db.games[gameId];
+  if (!session) { res.status(404).json({ error: "game not found" }); return; }
+  const username = res.locals.username as string;
+  const tank = Object.values(session.game.tanks).find(t => t.name === username);
+  if (!tank) { res.status(404).json({ error: "no tank in this game" }); return; }
+
+  const action = parseAction(tank.id, body);
+  if (!action) { res.status(400).json({ error: "invalid action" }); return; }
+  session.queue.push({ id: session.nextActionId++, action, submittedAt: new Date().toISOString() });
+  save(db);
+  res.json({ queued: true });
+});
+
+// Private: remove your most recent queued action (undo)
+app.delete("/api/actions/:id", requireAuth, (req, res) => {
+  const { gameId } = req.query as { gameId?: string };
+  if (!gameId) { res.status(400).json({ error: "gameId required" }); return; }
+  const session = db.games[gameId];
+  if (!session) { res.status(404).json({ error: "game not found" }); return; }
+  const username = res.locals.username as string;
+  const tank = Object.values(session.game.tanks).find(t => t.name === username);
+  if (!tank) { res.status(404).json({ error: "no tank in this game" }); return; }
+
+  const actionId = Number(req.params.id);
+  if (!Number.isFinite(actionId)) { res.status(400).json({ error: "invalid action id" }); return; }
+
+  const myActions = session.queue.filter(q => q.action.tankId === tank.id);
+  const latest = myActions.reduce((best, q) => (q.id > best.id ? q : best), myActions[0]);
+  if (!latest || latest.id !== actionId) {
+    res.status(400).json({ error: "can only undo your most recent action" }); return;
+  }
+
+  const idx = session.queue.findIndex(q => q.id === actionId);
+  if (idx === -1) { res.status(404).json({ error: "queued action not found" }); return; }
+  session.queue.splice(idx, 1);
+  save(db);
+  res.json({ removed: true });
+});
+
+// Private: recap for a game
+app.get("/api/recap", requireAuth, (req, res) => {
+  const { gameId, since } = req.query as { gameId?: string; since?: string };
+  if (!gameId) { res.status(400).json({ error: "gameId required" }); return; }
+  const session = db.games[gameId];
+  if (!session) { res.status(404).json({ error: "game not found" }); return; }
+  const sinceNum = Number(since) || 0;
+  const username = res.locals.username as string;
+  const events = session.log.filter(l =>
+    l.resolution > sinceNum &&
+    !(l.event.type === "rejected" && (l.event as any).action?.tankId &&
+      session.game.tanks[(l.event as any).action.tankId]?.name !== username)
+  );
+  const names = Object.fromEntries(Object.values(session.game.tanks).map(t => [t.id, t.name]));
+  res.json({ resolution: session.resolution, events, names });
+});
+
+
+
+// ---------- dev route ----------
+
+// Dev: end a match immediately (no auth - dev only).
+// Accepts { gameId } or { lobbyId }; with neither, finishes every started lobby.
+app.post("/api/dev/finish", (req, res) => {
+  const { gameId, lobbyId } = req.body ?? {};
+  let candidates: (Lobby | undefined)[];
+  if (lobbyId) candidates = [db.lobbies[lobbyId]];
+  else if (gameId) candidates = [Object.values(db.lobbies).find(l => l.gameId === gameId)];
+  else candidates = Object.values(db.lobbies).filter(l => l.status === "started");
+
+  const targets = candidates.filter((l): l is Lobby => Boolean(l?.gameId));
+  if (targets.length === 0) { res.status(404).json({ error: "no started match found" }); return; }
+
+  const now = Date.now();
+  for (const lobby of targets) {
+    const gid = lobby.gameId;
+    if (!gid) continue;
+    const session = db.games[gid];
+    if (session) {
+      session.queue = [];                               // drop anything queued for the next tick
+      session.nextResolveAt = Number.MAX_SAFE_INTEGER;  // stop the scheduler for this game
+    }
+    lobby.status = "finished";
+    lobby.finishedAt = now;
+  }
+  save(db);
+  res.json({ finished: targets.length, lobbies: targets });
+});
+
+app.post("/api/dev/resolve", (req, res) => {
+  const { gameId } = req.body ?? {};
+  if (gameId) {
+    resolveGame(gameId);
+    res.json({ resolution: db.games[gameId]?.resolution });
+  } else {
+    for (const gid of Object.keys(db.games)) resolveGame(gid);
+    res.json({ ok: true });
+  }
+});
+
+// ---------- scheduler ----------
+
+function tick() {
+  const now = Date.now();
+  for (const gameId of Object.keys(db.games)) {
+    const session = db.games[gameId];
+    if (session && now >= session.nextResolveAt) resolveGame(gameId, now);
+  }
+}
+tick();
+setInterval(tick, 30_000);
 
 // Build the action ourselves from validated fields. The tankId comes from
-// the login token, never from the request body.
+// the auth token lookup, never from the request body.
 function parseAction(tankId: string, body: any): Action | null {
   switch (body?.type) {
     case "move":
@@ -42,117 +434,5 @@ function parseAction(tankId: string, body: any): Action | null {
       return null;
   }
 }
-
-function auth(req: express.Request, res: express.Response, next: express.NextFunction) {
-  const token = (req.headers.authorization ?? "").replace("Bearer ", "");
-  const tankId = db.players[token];
-  if (!tankId) { res.status(401).json({ error: "unknown player" }); return; }
-  res.locals.tankId = tankId;
-  next();
-}
-
-function resolve(now = Date.now()) {
-  db.resolution += 1;
-  const at = new Date(now).toISOString();
-  const record = (events: GameEvent[]) => {
-    for (const event of events) db.log.push({ resolution: db.resolution, at, event });
-  };
-
-  // 1. Pay out AP for every full interval since the last payout
-  const ticks = Math.floor((now - db.lastAccruedAt) / AP_INTERVAL_MS);
-  if (ticks > 0) {
-    const r = accrueAP(db.game, ticks);
-    db.game = r.state;
-    record(r.events);
-    db.lastAccruedAt += ticks * AP_INTERVAL_MS; // keep the remainder, don't reset to `now`
-  }
-
-  // 2. Run the queued actions, oldest first
-  for (const q of db.queue) {
-    const { state, events } = applyAction(db.game, q.action);
-    db.game = state;
-    record(events);
-  }
-  db.queue = [];
-
-  db.nextResolveAt = nextResolveTime(now);
-  save(db);
-}
-
-// Join: hand back a secret token for a tank. Reuse an existing tank with
-// the same name if one exists (so a player returning from another browser
-// controls their original tank instead of a duplicate), otherwise create one.
-app.post("/api/join", (req, res) => {
-  const name = String(req.body?.name ?? "").trim();
-  if (!name) { res.status(400).json({ error: "name required" }); return; }
-  const { game } = db;
-
-  const existing = Object.values(game.tanks).find(t => t.name === name);
-  const token = crypto.randomUUID();
-  if (existing) {
-    db.players[token] = existing.id;
-    save(db);
-    return res.json({ token, tankId: existing.id });
-  }
-
-  if (Object.keys(game.tanks).length >= game.width * game.height) {
-    res.status(409).json({ error: "board is full" }); return;
-  }
-  let x = 0, y = 0;
-  do {
-    x = Math.floor(Math.random() * game.width);
-    y = Math.floor(Math.random() * game.height);
-  } while (Object.values(game.tanks).some(t => t.x === x && t.y === y));
-
-  const tankId = crypto.randomUUID().slice(0, 8);
-  game.tanks[tankId] = { id: tankId, name, x, y, hp: 3, ap: 3, range: 2 };
-  db.players[token] = tankId;
-  save(db);
-  res.json({ token, tankId });
-});
-
-// Public: the board as of the last resolution
-app.get("/api/state", (_req, res) => {
-  res.json({ game: db.game, resolution: db.resolution, nextResolveAt: db.nextResolveAt });
-});
-
-// Private: who am I, and what have I queued?
-app.get("/api/me", auth, (_req, res) => {
-  const tankId = res.locals.tankId as string;
-  res.json({ tankId, queue: db.queue.filter(q => q.action.tankId === tankId) });
-});
-
-// Private: queue an action for the next resolution
-app.post("/api/actions", auth, (req, res) => {
-  const action = parseAction(res.locals.tankId as string, req.body);
-  if (!action) { res.status(400).json({ error: "invalid action" }); return; }
-  db.queue.push({ id: db.nextActionId++, action, submittedAt: new Date().toISOString() });
-  save(db);
-  res.json({ queued: true });
-});
-
-// Private: what happened since resolution `since`? (the "while you were away" data)
-app.get("/api/recap", auth, (req, res) => {
-  const tankId = res.locals.tankId as string;
-  const since = Number(req.query.since) || 0;
-  const events = db.log.filter(l =>
-    l.resolution > since &&
-    // a rejected action is private to the player who tried it
-    !(l.event.type === "rejected" && l.event.action.tankId !== tankId)
-  );
-  const names = Object.fromEntries(Object.values(db.game.tanks).map(t => [t.id, t.name]));
-  res.json({ resolution: db.resolution, events, names });
-});
-
-// Dev only: run the resolution by hand
-app.post("/api/dev/resolve", (_req, res) => {
-  resolve();
-  res.json({ resolution: db.resolution });
-});
-
-// Check every 30 seconds whether a resolution is due
-function tick() { if (Date.now() >= db.nextResolveAt) resolve(); }
-tick();
-setInterval(tick, 30_000);
 
 app.listen(3001, () => console.log("Server on http://localhost:3001"));

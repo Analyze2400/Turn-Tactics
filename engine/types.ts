@@ -3,6 +3,7 @@ export type Tank = {
   id: string; name: string;
   x: number; y: number;
   hp: number; ap: number; range: number;
+  playerNumber: number;  // turn order priority, assigned at join starting from 1
 };
 
 export type GameState = {
