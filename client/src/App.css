@@ -27,6 +27,11 @@ body { margin: 0; background: #12151c; color: #e6e9f0; font-family: system-ui, s
 .join input, .hud input { padding: 8px; border-radius: 6px; border: 1px solid #333b4d; background: #1c212d; color: inherit; }
 button { padding: 8px 12px; border-radius: 6px; border: 1px solid #333b4d; background: #232a3a; color: inherit; cursor: pointer; }
 button:hover { background: #2d3750; }
+button.danger { border-color: #c8425a; background: #3a1f28; color: #ffd0d8; font-weight: 600; }
+button.danger:hover { background: #4a2430; }
+.end-match { margin: 12px 0; padding: 10px; border: 1px solid #5a2a33; border-radius: 8px; background: #221720; }
+.end-match p { margin: 0 0 8px; }
+.end-match button.link { margin-top: 8px; }
 .error { color: #ff8a8a; }
 
 .modes { display: flex; gap: 6px; margin: 12px 0; }

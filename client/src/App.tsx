@@ -10,6 +10,7 @@ type StateRes = {
   nextResolveAt: number;
   status: "open" | "started" | "finished";
   finishedAt: number | null;
+  endedEarly: boolean;     // host stopped the match before it was won
   winner: string | null;   // tank name of the last survivor, once the match ends
 };
 type QueuedAction = { id: number; action: Action; submittedAt: string };
@@ -53,6 +54,7 @@ Lobbies
 • Create a lobby to set match settings (resolution interval, starting HP, AP per resolution, etc.) and choose public or private.
 • Public lobbies appear in the lobby browser; private lobbies require a code to join.
 • The lobby owner can start the match when 4 or more players are present.
+• The lobby owner can also end a running match early from the game screen. No winner is recorded in that case.
 • Started public lobbies can be spectated but not joined.
 
 Good luck, commander.`;
@@ -102,6 +104,8 @@ export default function App() {
   const [seen, setSeen] = useState(() => Number(localStorage.getItem("ttt-seen") ?? 0));
   const [myId, setMyId] = useState("");
   const [queue, setQueue] = useState<QueuedAction[]>([]);
+  const [isHost, setIsHost] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const [recap, setRecap] = useState<RecapRes | null>(null);
   const [mode, setMode] = useState<Mode>("move");
   const [amount, setAmount] = useState(1);
@@ -113,6 +117,7 @@ export default function App() {
     localStorage.removeItem("ttt-seen");
     setUserToken(""); setView("landing"); setLobbyId(""); setGameId("");
     setLobby(null); setState(null); setQueue([]); setRecap(null); setMyId("");
+    setIsHost(false); setConfirmEnd(false);
   }, []);
 
   const refreshLobbies = useCallback(async () => {
@@ -133,9 +138,10 @@ export default function App() {
       const s = await api<StateRes>(`/api/state?gameId=${encodeURIComponent(id)}`);
       setState(s);
       if (!userToken) return;
-      const me = await api<{tankId: string; queue: QueuedAction[]}>(`/api/me?gameId=${encodeURIComponent(id)}`, userToken);
+      const me = await api<{tankId: string; queue: QueuedAction[]; isHost: boolean}>(`/api/me?gameId=${encodeURIComponent(id)}`, userToken);
       setMyId(me.tankId);
       setQueue(me.queue);
+      setIsHost(me.isHost);
       setRecap(await api<RecapRes>(`/api/recap?gameId=${encodeURIComponent(id)}&since=${seen}`, userToken));
     } catch (e) {
       const msg = (e as Error).message;
@@ -289,6 +295,19 @@ export default function App() {
     if (!state) return;
     localStorage.setItem("ttt-seen", String(state.resolution));
     setSeen(state.resolution);
+  }
+
+  // Host-only: stop the match immediately instead of waiting for a last tank.
+  async function handleEndMatch() {
+    if (!gameId || !userToken) return;
+    try {
+      await api(`/api/games/${encodeURIComponent(gameId)}/finish`, userToken, undefined, "POST");
+      setConfirmEnd(false);
+      setHint("Match ended. The final board is now visible to everyone.");
+      refreshGame();
+    } catch (e) {
+      setHint((e as Error).message);
+    }
   }
 
   const mine = state?.game.tanks[myId];
@@ -502,7 +521,24 @@ export default function App() {
         <aside className="hud">
           <h2>{mine?.name ?? "Spectator"} {mine ? `#${mine.playerNumber}` : ""}{mine && mine.hp <= 0 && " (destroyed)"}</h2>
           {finished && (
-            <p className="timer">{state.winner ? `Match over — ${state.winner} wins!` : "Match over — nobody left standing."}</p>
+            <p className="timer">
+              {state.endedEarly
+                ? "Match over — the host ended it early."
+                : state.winner ? `Match over — ${state.winner} wins!` : "Match over — nobody left standing."}
+            </p>
+          )}
+          {isHost && !finished && (
+            <div className="end-match">
+              {confirmEnd ? (
+                <>
+                  <p className="error">End the match for everyone? This can't be undone.</p>
+                  <button className="danger" onClick={handleEndMatch}>Yes, end now</button>
+                  <button className="link" onClick={() => setConfirmEnd(false)}>Cancel</button>
+                </>
+              ) : (
+                <button className="danger" onClick={() => setConfirmEnd(true)}>End Now</button>
+              )}
+            </div>
           )}
           {!isSpectator && mine && (
             <>
@@ -577,6 +613,7 @@ function describeEvent(e: GameEvent, n: (id: string) => string): string {
     case "gifted":   return `${n(e.tankId)} gave ${e.amount} AP to ${n(e.targetId)}`;
     case "accrued":  return `Everyone gained ${e.amount} AP`;
     case "won":      return `${n(e.tankId)} is the last tank standing — match over`;
+    case "ended":    return `${e.by} (host) ended the match early`;
     case "rejected": return `Your action failed: ${e.reason}`;
   }
 }

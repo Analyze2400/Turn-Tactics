@@ -58,6 +58,10 @@ function findLobbyByCode(code: string): Lobby | undefined {
   return Object.values(db.lobbies).find(l => l.code === code);
 }
 
+function findLobbyByGameId(gameId: string): Lobby | undefined {
+  return Object.values(db.lobbies).find(l => l.gameId === gameId);
+}
+
 function findGameForPlayer(username: string): { lobbyId: string; gameId: string; session: GameSession } | undefined {
   for (const [lobbyId, lobby] of Object.entries(db.lobbies)) {
     if (lobby.status !== "started" || !lobby.gameId) continue;
@@ -310,6 +314,34 @@ app.post("/api/lobbies/:id/start", requireAuth, (req, res) => {
   res.json({ gameId, lobby });
 });
 
+// End a match early (host/owner only). The queue is dropped and the scheduler is
+// stopped, so everyone sees the final board. No winner is recorded: the match
+// stopped before a last tank was standing.
+app.post("/api/games/:gameId/finish", requireAuth, (req, res) => {
+  const gameId = pathParam(req.params.gameId);
+  const lobby = findLobbyByGameId(gameId);
+  if (!lobby) { res.status(404).json({ error: "match not found" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.ownerId !== username) { res.status(403).json({ error: "only the host can end the match" }); return; }
+  if (lobby.status !== "started") { res.status(409).json({ error: "match is not active" }); return; }
+
+  const now = Date.now();
+  const session = db.games[gameId];
+  if (session) {
+    // Log the early end under its own resolution so it shows up in every recap.
+    session.resolution += 1;
+    session.log.push({
+      resolution: session.resolution,
+      at: new Date(now).toISOString(),
+      event: { type: "ended", by: username },
+    });
+  }
+  lobby.endedEarly = true;
+  finishLobby(lobby, undefined, now);
+  save(db);
+  res.json({ lobby });
+});
+
 // ---------- game routes ----------
 
 // Public: board state for a specific game (also usable by spectators)
@@ -326,6 +358,7 @@ app.get("/api/state", (req, res) => {
     nextResolveAt: session.nextResolveAt,
     status: lobby?.status ?? "started",
     finishedAt: lobby?.finishedAt ?? null,
+    endedEarly: Boolean(lobby?.endedEarly),
     winner: winner?.name ?? null,
   });
 });
@@ -334,10 +367,14 @@ app.get("/api/state", (req, res) => {
 app.get("/api/me", requireAuth, (req, res) => {
   const { gameId } = req.query as { gameId?: string };
   const username = res.locals.username as string;
-  const found = gameId ? db.games[gameId] : findGameForPlayer(username)?.session;
-  if (!found) { res.json({ tankId: "", queue: [] }); return; }
-  const tank = Object.values(found.game.tanks).find(t => t.name === username);
-  res.json({ tankId: tank?.id ?? "", queue: found.queue.filter(q => q.action.tankId === tank?.id) });
+  const active = gameId ? undefined : findGameForPlayer(username);
+  const session = gameId ? db.games[gameId] : active?.session;
+  const lobby = gameId ? findLobbyByGameId(gameId) : (active ? db.lobbies[active.lobbyId] : undefined);
+  // Used by the in-game HUD: only the host gets the "End Now" control.
+  const isHost = Boolean(lobby && lobby.ownerId === username);
+  if (!session) { res.json({ tankId: "", queue: [], isHost }); return; }
+  const tank = Object.values(session.game.tanks).find(t => t.name === username);
+  res.json({ tankId: tank?.id ?? "", queue: session.queue.filter(q => q.action.tankId === tank?.id), isHost });
 });
 
 // Private: queue an action for the next resolution (scoped to a game)
