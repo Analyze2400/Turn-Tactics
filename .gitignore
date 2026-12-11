@@ -1,0 +1,8 @@
+# Local server state (users, lobbies, games). Written by server/store.ts on every
+# change, so it is dev data and must never be committed. A fresh clone starts
+# with an empty database.
+server/data.json
+
+# Logs
+logs
+*.log
