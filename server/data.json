@@ -32,7 +32,15 @@
     "54f0fdd3-f714-463c-89da-b9807c69845d": "3bd0c0a3",
     "48717dce-dc39-4b27-aa6e-4854b353e385": "30af74ca",
     "1f98b02e-605d-4655-bc9e-c214eb3e4c94": "36bd2b8a",
-    "749460eb-1966-4154-b2e9-b371fe58c661": "6facb035"
+    "749460eb-1966-4154-b2e9-b371fe58c661": "6facb035",
+    "e5a34e41-118a-4c6b-89ac-8f05221896d6": "781be054",
+    "5c0dc818-03b8-4d70-90ca-efb2c8e0cf99": "0bb0e4ce",
+    "55791a75-e43e-4a2e-abb9-a9190c706acd": "7b60c35f",
+    "6dfeef69-60d0-44dc-abbf-991bee99d224": "075dbb6e",
+    "f467ab22-3d2e-4767-84c7-7f595dc8ef1f": "fe6a3f20",
+    "458bfc81-e75c-4135-a4bf-1d7aed2d16ce": "9fb5c410",
+    "68eb51b2-854f-4766-8863-4ca6eb15df2b": "3d2a4a52",
+    "1027ae7a-9fff-45bc-aca7-f06ad912391b": "ec7b87f3"
   },
   "queue": [],
   "log": [
@@ -271,7 +279,8 @@
     "de609e32-e6ff-4ba5-9c8d-f1775e5c1b8a": "test3",
     "c67c2d3b-e7d3-48cf-88f5-d1effdef4f70": "test4",
     "25d35e4c-309f-4207-a2ab-8c4d964ca250": "test2",
-    "67a50a59-4c5f-425b-b44f-65f8bc9f2d98": "test3"
+    "67a50a59-4c5f-425b-b44f-65f8bc9f2d98": "test3",
+    "0ff1a5fe-82ba-4562-a2f6-0e66cc46d8ab": "test"
   },
   "lobbies": {
     "8932685e-17d6-4ff7-ad7e-696e3f08184c": {
@@ -366,6 +375,106 @@
       "gameId": "1879fe23-9130-433d-b6c3-59a9b3d97c15",
       "finishedAt": 1797013462617,
       "winnerId": "cef7134e"
+    },
+    "5e889b74-17c4-4bcb-917f-6ac80973a0a7": {
+      "id": "5e889b74-17c4-4bcb-917f-6ac80973a0a7",
+      "code": "Y3D7DX",
+      "ownerId": "test",
+      "name": "fart",
+      "isPublic": true,
+      "settings": {
+        "resolveIntervalMs": 300000,
+        "startingHP": 3,
+        "apPerResolution": 1,
+        "range": 2,
+        "boardWidth": 12,
+        "boardHeight": 12
+      },
+      "status": "finished",
+      "players": [
+        {
+          "username": "test",
+          "joinedAt": 1797029385440,
+          "tankId": "781be054",
+          "actionToken": "e5a34e41-118a-4c6b-89ac-8f05221896d6"
+        },
+        {
+          "username": "Bot 1",
+          "joinedAt": 1797029387840,
+          "isBot": true,
+          "tankId": "0bb0e4ce",
+          "actionToken": "5c0dc818-03b8-4d70-90ca-efb2c8e0cf99"
+        },
+        {
+          "username": "Bot 2",
+          "joinedAt": 1797029388450,
+          "isBot": true,
+          "tankId": "7b60c35f",
+          "actionToken": "55791a75-e43e-4a2e-abb9-a9190c706acd"
+        },
+        {
+          "username": "Bot 3",
+          "joinedAt": 1797029394331,
+          "isBot": true,
+          "tankId": "075dbb6e",
+          "actionToken": "6dfeef69-60d0-44dc-abbf-991bee99d224"
+        }
+      ],
+      "createdAt": 1797029385440,
+      "startedAt": 1797029401193,
+      "gameId": "8afe5a3e-6eb8-43da-b701-203a44261be2",
+      "endedEarly": true,
+      "finishedAt": 1797029410786
+    },
+    "348917b3-3311-434c-801b-4e35969f8d83": {
+      "id": "348917b3-3311-434c-801b-4e35969f8d83",
+      "code": "ZRZF7J",
+      "ownerId": "test",
+      "name": "fart",
+      "isPublic": true,
+      "settings": {
+        "resolveIntervalMs": 300000,
+        "startingHP": 3,
+        "apPerResolution": 1,
+        "range": 2,
+        "boardWidth": 12,
+        "boardHeight": 12
+      },
+      "status": "finished",
+      "players": [
+        {
+          "username": "test",
+          "joinedAt": 1797029434619,
+          "tankId": "fe6a3f20",
+          "actionToken": "f467ab22-3d2e-4767-84c7-7f595dc8ef1f"
+        },
+        {
+          "username": "Bot 1",
+          "joinedAt": 1797029436126,
+          "isBot": true,
+          "tankId": "9fb5c410",
+          "actionToken": "458bfc81-e75c-4135-a4bf-1d7aed2d16ce"
+        },
+        {
+          "username": "Bot 2",
+          "joinedAt": 1797029436639,
+          "isBot": true,
+          "tankId": "3d2a4a52",
+          "actionToken": "68eb51b2-854f-4766-8863-4ca6eb15df2b"
+        },
+        {
+          "username": "Bot 3",
+          "joinedAt": 1797029437102,
+          "isBot": true,
+          "tankId": "ec7b87f3",
+          "actionToken": "1027ae7a-9fff-45bc-aca7-f06ad912391b"
+        }
+      ],
+      "createdAt": 1797029434619,
+      "startedAt": 1797029438236,
+      "gameId": "9668587c-eae1-4663-be6c-d27bf9b46178",
+      "endedEarly": true,
+      "finishedAt": 1797029514909
     }
   },
   "games": {
@@ -1120,6 +1229,132 @@
       "resolution": 35,
       "nextActionId": 34,
       "lastAccruedAt": 1797013164217,
+      "nextResolveAt": 9007199254740991
+    },
+    "8afe5a3e-6eb8-43da-b701-203a44261be2": {
+      "game": {
+        "width": 12,
+        "height": 12,
+        "tanks": {
+          "781be054": {
+            "id": "781be054",
+            "name": "test",
+            "x": 6,
+            "y": 4,
+            "hp": 3,
+            "ap": 3,
+            "range": 2,
+            "playerNumber": 1
+          },
+          "0bb0e4ce": {
+            "id": "0bb0e4ce",
+            "name": "Bot 1",
+            "x": 10,
+            "y": 5,
+            "hp": 3,
+            "ap": 3,
+            "range": 2,
+            "playerNumber": 2
+          },
+          "7b60c35f": {
+            "id": "7b60c35f",
+            "name": "Bot 2",
+            "x": 5,
+            "y": 5,
+            "hp": 3,
+            "ap": 3,
+            "range": 2,
+            "playerNumber": 3
+          },
+          "075dbb6e": {
+            "id": "075dbb6e",
+            "name": "Bot 3",
+            "x": 9,
+            "y": 11,
+            "hp": 3,
+            "ap": 3,
+            "range": 2,
+            "playerNumber": 4
+          }
+        }
+      },
+      "queue": [],
+      "log": [
+        {
+          "resolution": 1,
+          "at": "2026-12-11T22:50:10.786Z",
+          "event": {
+            "type": "ended",
+            "by": "test"
+          }
+        }
+      ],
+      "resolution": 1,
+      "nextActionId": 1,
+      "lastAccruedAt": 1797029401193,
+      "nextResolveAt": 9007199254740991
+    },
+    "9668587c-eae1-4663-be6c-d27bf9b46178": {
+      "game": {
+        "width": 12,
+        "height": 12,
+        "tanks": {
+          "fe6a3f20": {
+            "id": "fe6a3f20",
+            "name": "test",
+            "x": 11,
+            "y": 7,
+            "hp": 3,
+            "ap": 3,
+            "range": 2,
+            "playerNumber": 1
+          },
+          "9fb5c410": {
+            "id": "9fb5c410",
+            "name": "Bot 1",
+            "x": 3,
+            "y": 8,
+            "hp": 3,
+            "ap": 3,
+            "range": 2,
+            "playerNumber": 2
+          },
+          "3d2a4a52": {
+            "id": "3d2a4a52",
+            "name": "Bot 2",
+            "x": 0,
+            "y": 6,
+            "hp": 3,
+            "ap": 3,
+            "range": 2,
+            "playerNumber": 3
+          },
+          "ec7b87f3": {
+            "id": "ec7b87f3",
+            "name": "Bot 3",
+            "x": 10,
+            "y": 5,
+            "hp": 3,
+            "ap": 3,
+            "range": 2,
+            "playerNumber": 4
+          }
+        }
+      },
+      "queue": [],
+      "log": [
+        {
+          "resolution": 1,
+          "at": "2026-12-11T22:51:54.909Z",
+          "event": {
+            "type": "ended",
+            "by": "test"
+          }
+        }
+      ],
+      "resolution": 1,
+      "nextActionId": 1,
+      "lastAccruedAt": 1797029438236,
       "nextResolveAt": 9007199254740991
     }
   }

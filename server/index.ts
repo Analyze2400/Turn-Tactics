@@ -2,7 +2,7 @@ import express from "express";
 import crypto from "node:crypto";
 import { applyAction, accrueAP } from "../engine/engine";
 import type { Action, GameEvent, GameState } from "../engine/types";
-import { load, save, type DB, type Lobby, type LobbySettings, type LobbyStatus, type GameSession, type User, hashPassword, verifyPassword } from "./store";
+import { load, save, type DB, type Lobby, type LobbyPlayer, type LobbySettings, type LobbyStatus, type GameSession, type User, hashPassword, verifyPassword } from "./store";
 
 const db: DB = load();
 const app = express();
@@ -60,6 +60,18 @@ function findLobbyByCode(code: string): Lobby | undefined {
 
 function findLobbyByGameId(gameId: string): Lobby | undefined {
   return Object.values(db.lobbies).find(l => l.gameId === gameId);
+}
+
+// Bots are ordinary lobby players flagged with isBot. Nothing ever queues
+// actions for them, so they sit still and exist purely as test targets.
+function nextBotName(lobby: Lobby): string {
+  const taken = new Set(lobby.players.map(p => p.username));
+  for (let i = 1; ; i++) {
+    const name = `Bot ${i}`;
+    // Skip names already in this lobby and any registered account, so a bot can
+    // never shadow a real user.
+    if (!taken.has(name) && !db.users[name]) return name;
+  }
 }
 
 function findGameForPlayer(username: string): { lobbyId: string; gameId: string; session: GameSession } | undefined {
@@ -270,6 +282,39 @@ app.post("/api/lobbies/join-by-code", requireAuth, (req, res) => {
   const username = res.locals.username as string;
   if (lobby.players.some(p => p.username === username)) { res.json({ lobby }); return; }
   lobby.players.push({ username, joinedAt: Date.now() });
+  save(db);
+  res.json({ lobby });
+});
+
+// Add a bot player (owner only, open lobby). Bots never act on their own.
+app.post("/api/lobbies/:id/bots", requireAuth, (req, res) => {
+  const lobby = db.lobbies[pathParam(req.params.id)];
+  if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.ownerId !== username) { res.status(403).json({ error: "only the owner can add bots" }); return; }
+  if (lobby.status !== "open") { res.status(409).json({ error: "lobby is not open" }); return; }
+  if (lobby.players.length >= lobby.settings.boardWidth * lobby.settings.boardHeight) {
+    res.status(409).json({ error: "lobby is full" }); return;
+  }
+
+  const bot: LobbyPlayer = { username: nextBotName(lobby), joinedAt: Date.now(), isBot: true };
+  lobby.players.push(bot);
+  save(db);
+  res.json({ lobby });
+});
+
+// Remove a bot player (owner only, open lobby)
+app.delete("/api/lobbies/:id/bots/:name", requireAuth, (req, res) => {
+  const lobby = db.lobbies[pathParam(req.params.id)];
+  if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.ownerId !== username) { res.status(403).json({ error: "only the owner can remove bots" }); return; }
+  if (lobby.status !== "open") { res.status(409).json({ error: "lobby is not open" }); return; }
+
+  const name = pathParam(req.params.name);
+  const idx = lobby.players.findIndex(p => p.isBot === true && p.username === name);
+  if (idx === -1) { res.status(404).json({ error: "bot not found" }); return; }
+  lobby.players.splice(idx, 1);
   save(db);
   res.json({ lobby });
 });

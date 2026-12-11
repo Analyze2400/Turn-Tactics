@@ -19,6 +19,7 @@ export type LobbyPlayer = {
   username: string;
   tankId?: string;        // assigned when the match starts
   joinedAt: number;
+  isBot?: boolean;        // test bot: joined by the host, never queues actions
 };
 
 export type Lobby = {

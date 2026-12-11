@@ -54,6 +54,7 @@ Lobbies
 • Create a lobby to set match settings (resolution interval, starting HP, AP per resolution, etc.) and choose public or private.
 • Public lobbies appear in the lobby browser; private lobbies require a code to join.
 • The lobby owner can start the match when 4 or more players are present.
+• The lobby owner can add bots to fill a lobby for testing. Bots never move, shoot, or gift; they just sit on the board.
 • The lobby owner can also end a running match early from the game screen. No winner is recorded in that case.
 • Started public lobbies can be spectated but not joined.
 
@@ -267,6 +268,29 @@ export default function App() {
     }
   }
 
+  // Host-only testing helpers: bots join as players but never queue actions.
+  async function handleAddBot() {
+    if (!lobbyId) return;
+    try {
+      setLobbyError("");
+      const data = await api<{lobby: any}>(`/api/lobbies/${lobbyId}/bots`, userToken, undefined, "POST");
+      setLobby(data.lobby);
+    } catch (e) {
+      setLobbyError((e as Error).message);
+    }
+  }
+
+  async function handleRemoveBot(name: string) {
+    if (!lobbyId) return;
+    try {
+      setLobbyError("");
+      const data = await api<{lobby: any}>(`/api/lobbies/${lobbyId}/bots/${encodeURIComponent(name)}`, userToken, undefined, "DELETE");
+      setLobby(data.lobby);
+    } catch (e) {
+      setLobbyError((e as Error).message);
+    }
+  }
+
   async function queueAction(body: object, message: string) {
     if (!gameId || !userToken) return;
     try {
@@ -463,9 +487,17 @@ export default function App() {
           <h3>Players ({lobby.players.length})</h3>
           <ul className="player-list">
             {lobby.players.map((p: any) => (
-              <li key={p.username}>{p.username}{p.username === lobby.ownerId ? " (owner)" : ""}</li>
+              <li key={p.username}>
+                <span>{p.username}{p.username === lobby.ownerId ? " (owner)" : ""}{p.isBot ? " (bot)" : ""}</span>
+                {p.isBot && isOwner && lobby.status === "open" && (
+                  <button className="link" onClick={() => handleRemoveBot(p.username)}>Remove</button>
+                )}
+              </li>
             ))}
           </ul>
+          {isOwner && lobby.status === "open" && (
+            <button className="btn" onClick={handleAddBot}>Add Bot</button>
+          )}
           {lobby.status === "open" && (
             <div>
               {canStart ? (
@@ -473,7 +505,7 @@ export default function App() {
                   Start Match ({lobby.players.length}/4)
                 </button>
               ) : (
-                <p className="muted">Wait for 4+ players to start (owner only).</p>
+                <p className="muted">Wait for 4+ players to start (owner only). You can add bots to fill the lobby.</p>
               )}
             </div>
           )}

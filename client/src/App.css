@@ -44,6 +44,9 @@ button.danger:hover { background: #4a2430; }
 .timer { color: #9ad1ff; }
 .hud { max-width: 300px; }
 .hud ol, .hud ul { padding-left: 20px; }
+.player-list { padding-left: 20px; }
+.player-list li { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.player-list button.link { margin: 0; }
 button.link { margin-top: 16px; background: none; border: none; color: #8b93a7; text-decoration: underline; }
 
 .tank.mine { outline: 3px solid #fff; }
