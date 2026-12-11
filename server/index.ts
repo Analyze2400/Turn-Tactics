@@ -34,6 +34,39 @@ function defaultSettings(): LobbySettings {
   };
 }
 
+// Allowed range for every match setting, shared by lobby creation and the host's
+// options panel so both refuse the same bad input.
+const SETTING_LIMITS: Record<keyof LobbySettings, { min: number; max: number; label: string; range: string }> = {
+  resolveIntervalMs: { min: 30_000, max: 7 * 24 * 60 * 60 * 1000, label: "resolution time", range: "30 seconds and 7 days" },
+  startingHP:        { min: 1, max: 10, label: "starting HP", range: "1 and 10" },
+  apPerResolution:   { min: 1, max: 10, label: "AP per resolution", range: "1 and 10" },
+  range:             { min: 1, max: 6, label: "range", range: "1 and 6" },
+  boardWidth:        { min: 6, max: 24, label: "grid width", range: "6 and 24" },
+  boardHeight:       { min: 6, max: 24, label: "grid height", range: "6 and 24" },
+};
+
+// Validate a partial settings payload. Missing fields are left out, so callers
+// can merge the result over the current settings. Reports the first bad field.
+function readSettings(input: unknown): { values: Partial<LobbySettings>; error?: string } {
+  if (input === undefined || input === null) return { values: {} };
+  if (typeof input !== "object") return { values: {}, error: "settings must be an object" };
+  const body = input as Record<string, unknown>;
+  const values: Partial<LobbySettings> = {};
+  for (const key of Object.keys(SETTING_LIMITS) as (keyof LobbySettings)[]) {
+    const raw = body[key];
+    if (raw === undefined) continue;
+    const { min, max, label, range } = SETTING_LIMITS[key];
+    if (typeof raw !== "number" || !Number.isInteger(raw)) {
+      return { values: {}, error: `${label} must be a whole number` };
+    }
+    if (raw < min || raw > max) {
+      return { values: {}, error: `${label} must be between ${range}` };
+    }
+    values[key] = raw;
+  }
+  return { values };
+}
+
 function emptyGameState(settings: LobbySettings): GameState {
   return { width: settings.boardWidth, height: settings.boardHeight, tanks: {} };
 }
@@ -225,6 +258,8 @@ app.get("/api/lobbies", (_req, res) => {
 app.post("/api/lobbies", requireAuth, (req, res) => {
   const ownerId = res.locals.username as string;
   const { name, isPublic, settings } = req.body ?? {};
+  const parsed = readSettings(settings);
+  if (parsed.error) { res.status(400).json({ error: parsed.error }); return; }
   const lobbyId = crypto.randomUUID();
   let code = generateLobbyCode();
   while (findLobbyByCode(code)) code = generateLobbyCode();
@@ -234,7 +269,7 @@ app.post("/api/lobbies", requireAuth, (req, res) => {
     ownerId,
     name: typeof name === "string" && name.trim() ? name.trim() : "Untitled Lobby",
     isPublic: isPublic === true || isPublic === false ? Boolean(isPublic) : true,
-    settings: { ...defaultSettings(), ...(settings ?? {}) },
+    settings: { ...defaultSettings(), ...parsed.values },
     status: "open",
     players: [{ username: ownerId, joinedAt: Date.now() }],
     createdAt: Date.now(),
@@ -282,6 +317,29 @@ app.post("/api/lobbies/join-by-code", requireAuth, (req, res) => {
   const username = res.locals.username as string;
   if (lobby.players.some(p => p.username === username)) { res.json({ lobby }); return; }
   lobby.players.push({ username, joinedAt: Date.now() });
+  save(db);
+  res.json({ lobby });
+});
+
+// Update match settings (owner only, before the match starts). Only the fields
+// present in the body change; everything else keeps its current value.
+app.patch("/api/lobbies/:id/settings", requireAuth, (req, res) => {
+  const lobby = db.lobbies[pathParam(req.params.id)];
+  if (!lobby) { res.status(404).json({ error: "lobby not found" }); return; }
+  const username = res.locals.username as string;
+  if (lobby.ownerId !== username) { res.status(403).json({ error: "only the owner can change settings" }); return; }
+  if (lobby.status !== "open") { res.status(409).json({ error: "settings are locked once the match starts" }); return; }
+
+  const parsed = readSettings((req.body ?? {}).settings);
+  if (parsed.error) { res.status(400).json({ error: parsed.error }); return; }
+
+  const next: LobbySettings = { ...lobby.settings, ...parsed.values };
+  // placeTanksRandomly picks a free tile per player, so a grid smaller than the
+  // player count would spin forever at start.
+  if (next.boardWidth * next.boardHeight < lobby.players.length) {
+    res.status(409).json({ error: "grid is too small for the current player count" }); return;
+  }
+  lobby.settings = next;
   save(db);
   res.json({ lobby });
 });

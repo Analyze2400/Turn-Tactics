@@ -52,6 +52,7 @@ Tanks are identified by name and priority number. When you join with a name that
 
 Lobbies
 • Create a lobby to set match settings (resolution interval, starting HP, AP per resolution, etc.) and choose public or private.
+• The lobby owner can change the resolution time, grid size, and AP per resolution from the Options button until the match starts.
 • Public lobbies appear in the lobby browser; private lobbies require a code to join.
 • The lobby owner can start the match when 4 or more players are present.
 • The lobby owner can add bots to fill a lobby for testing. Bots never move, shoot, or gift; they just sit on the board.
@@ -62,7 +63,7 @@ Good luck, commander.`;
 
 // NOTE: the method defaults to GET when no body is sent, so POST-only endpoints
 // that take no body (join / start) must pass "POST" explicitly as the 4th arg.
-async function api<T>(path: string, token?: string, body?: unknown, method: "GET" | "POST" | "DELETE" = body ? "POST" : "GET"): Promise<T> {
+async function api<T>(path: string, token?: string, body?: unknown, method: "GET" | "POST" | "PATCH" | "DELETE" = body ? "POST" : "GET"): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: {
@@ -81,7 +82,38 @@ const cost = (a: Action) => (a.type === "gift" ? a.amount : 1);
 function countdown(ms: number) {
   if (ms <= 0) return "any moment now";
   const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m ${s % 60}s`;
+  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h ${Math.floor((s % 3600) / 60)}m ${s % 60}s`;
+}
+
+// Compact duration for settings copy, e.g. 300000 -> "5m", 90000 -> "1m 30s".
+function duration(ms: number) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return [d ? `${d}d` : "", h ? `${h}h` : "", m ? `${m}m` : "", s || (!d && !h && !m) ? `${s}s` : ""]
+    .filter(Boolean).join(" ");
+}
+
+// Resolution time is entered as a count plus one of these units.
+type IntervalUnit = "minutes" | "hours" | "days";
+const UNIT_MS: Record<IntervalUnit, number> = {
+  minutes: 60_000,
+  hours: 60 * 60_000,
+  days: 24 * 60 * 60_000,
+};
+const MIN_RESOLUTION_MS = 30_000;              // mirrors the server bounds
+const MAX_RESOLUTION_MS = 7 * UNIT_MS.days;
+
+// Pick the largest unit that divides the stored interval exactly, so reopening
+// the options panel shows "5 minutes" rather than "300 minutes".
+function splitInterval(ms: number): { value: number; unit: IntervalUnit } {
+  for (const unit of ["days", "hours", "minutes"] as IntervalUnit[]) {
+    const unitMs = UNIT_MS[unit];
+    if (ms >= unitMs && ms % unitMs === 0) return { value: ms / unitMs, unit };
+  }
+  return { value: Math.max(1, Math.round(ms / UNIT_MS.minutes)), unit: "minutes" };
 }
 
 export default function App() {
@@ -100,6 +132,13 @@ export default function App() {
   const [lobbyId, setLobbyId] = useState("");
   const [lobby, setLobby] = useState<any>(null);
   const [lobbyRefreshError, setLobbyRefreshError] = useState("");
+  const [showOptions, setShowOptions] = useState(false);
+  const [optionsError, setOptionsError] = useState("");
+  const [optIntervalValue, setOptIntervalValue] = useState(5);        // resolution time amount
+  const [optIntervalUnit, setOptIntervalUnit] = useState<IntervalUnit>("minutes");
+  const [optWidth, setOptWidth] = useState(12);
+  const [optHeight, setOptHeight] = useState(12);
+  const [optAp, setOptAp] = useState(1);
   const [gameId, setGameId] = useState("");
   const [state, setState] = useState<StateRes | null>(null);
   const [seen, setSeen] = useState(() => Number(localStorage.getItem("ttt-seen") ?? 0));
@@ -268,6 +307,45 @@ export default function App() {
     }
   }
 
+  // Host-only: edit the match settings before the match starts.
+  function openOptions() {
+    const s = lobby?.settings ?? {};
+    const interval = splitInterval(s.resolveIntervalMs ?? 300_000);
+    setOptIntervalValue(interval.value);
+    setOptIntervalUnit(interval.unit);
+    setOptWidth(s.boardWidth ?? 12);
+    setOptHeight(s.boardHeight ?? 12);
+    setOptAp(s.apPerResolution ?? 1);
+    setOptionsError("");
+    setShowOptions(true);
+  }
+
+  async function handleSaveOptions() {
+    if (!lobbyId) return;
+    if (!Number.isInteger(optIntervalValue) || optIntervalValue < 1)
+      return setOptionsError(`Resolution time must be a whole number of ${optIntervalUnit}.`);
+    const resolveIntervalMs = optIntervalValue * UNIT_MS[optIntervalUnit];
+    // Mirrors the server bounds so the player gets the message instantly.
+    if (resolveIntervalMs < MIN_RESOLUTION_MS || resolveIntervalMs > MAX_RESOLUTION_MS)
+      return setOptionsError(`Resolution time must be between 30 seconds and ${duration(MAX_RESOLUTION_MS)}.`);
+    if (!Number.isInteger(optWidth) || optWidth < 6 || optWidth > 24)
+      return setOptionsError("Grid width must be a whole number between 6 and 24.");
+    if (!Number.isInteger(optHeight) || optHeight < 6 || optHeight > 24)
+      return setOptionsError("Grid height must be a whole number between 6 and 24.");
+    if (!Number.isInteger(optAp) || optAp < 1 || optAp > 10)
+      return setOptionsError("AP per resolution must be a whole number between 1 and 10.");
+    try {
+      const data = await api<{lobby: any}>(`/api/lobbies/${lobbyId}/settings`, userToken, {
+        settings: { resolveIntervalMs, boardWidth: optWidth, boardHeight: optHeight, apPerResolution: optAp },
+      }, "PATCH");
+      setLobby(data.lobby);
+      setOptionsError("");
+      setShowOptions(false);
+    } catch (e) {
+      setOptionsError((e as Error).message);
+    }
+  }
+
   // Host-only testing helpers: bots join as players but never queue actions.
   async function handleAddBot() {
     if (!lobbyId) return;
@@ -388,7 +466,6 @@ export default function App() {
       <div className="app landing">
         <div className="landing-card">
           <img src="/logo_banner.jpg" alt="Tank Turn Tactics" className="logo" />
-          <h1>Tank Turn Tactics</h1>
           <button className="btn" onClick={() => setView("login")}>Play</button>
           <button className="btn link" onClick={() => setShowRules(true)}>How to Play</button>
         </div>
@@ -477,6 +554,7 @@ export default function App() {
     const username = localStorage.getItem("ttt-username") || "";
     const isOwner = lobby.ownerId === username;
     const canStart = isOwner && lobby.players.length >= 4 && lobby.status === "open";
+    const s = lobby.settings ?? {};   // older saves may predate settings
     return (
       <div className="app">
         <div className="dashboard">
@@ -484,6 +562,13 @@ export default function App() {
           <p>Code: <strong>{lobby.code}</strong></p>
           <p>Type: {lobby.isPublic ? "Public" : "Private"}</p>
           <p>Status: {lobby.status}</p>
+          <p className="muted settings-summary">
+            Resolves every {duration(s.resolveIntervalMs ?? 300_000)} · Grid {s.boardWidth ?? 12}×{s.boardHeight ?? 12}
+            {" · "}+{s.apPerResolution ?? 1} AP per resolution
+          </p>
+          {isOwner && lobby.status === "open" && (
+            <button className="btn" onClick={openOptions}>Options</button>
+          )}
           <h3>Players ({lobby.players.length})</h3>
           <ul className="player-list">
             {lobby.players.map((p: any) => (
@@ -517,6 +602,50 @@ export default function App() {
           )}
           <button className="btn link" onClick={() => { setView("lobby-dashboard"); setLobbyId(""); setLobby(null); }}>Leave Lobby</button>
           <button className="btn link" onClick={logout}>Log Out</button>
+          {showOptions && (
+            <div className="modal" onClick={() => setShowOptions(false)}>
+              <div className="modal-card" onClick={e => e.stopPropagation()}>
+                <h2>Match Options</h2>
+                <p className="muted options-note">Only the host can change these, and only before the match starts.</p>
+                <label className="option-field">
+                  Resolution time
+                  <span className="option-inputs">
+                    <input type="number" min={1} step={1}
+                      max={Math.floor(MAX_RESOLUTION_MS / UNIT_MS[optIntervalUnit])}
+                      value={optIntervalValue} onChange={e => setOptIntervalValue(Number(e.target.value))} />
+                    <select value={optIntervalUnit} onChange={e => setOptIntervalUnit(e.target.value as IntervalUnit)}>
+                      <option value="minutes">minutes</option>
+                      <option value="hours">hours</option>
+                      <option value="days">days</option>
+                    </select>
+                  </span>
+                </label>
+                <p className="muted options-hint">
+                  Actions resolve every {duration(optIntervalValue * UNIT_MS[optIntervalUnit])} (max {duration(MAX_RESOLUTION_MS)}).
+                </p>
+                <label className="option-field">
+                  Grid width
+                  <input type="number" min={6} max={24}
+                    value={optWidth} onChange={e => setOptWidth(Number(e.target.value))} />
+                </label>
+                <label className="option-field">
+                  Grid height
+                  <input type="number" min={6} max={24}
+                    value={optHeight} onChange={e => setOptHeight(Number(e.target.value))} />
+                </label>
+                <label className="option-field">
+                  AP per resolution
+                  <input type="number" min={1} max={10}
+                    value={optAp} onChange={e => setOptAp(Number(e.target.value))} />
+                </label>
+                {optionsError && <p className="error">{optionsError}</p>}
+                <div className="modal-actions">
+                  <button className="btn" onClick={handleSaveOptions}>Save</button>
+                  <button className="btn link" onClick={() => setShowOptions(false)}>Cancel</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
